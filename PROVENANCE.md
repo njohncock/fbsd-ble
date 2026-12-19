@@ -763,3 +763,28 @@ database as K11 in more detail:
 No timeouts or protocol errors. The Report Map's top-level
 collections carry report IDs 1 to 4 (`85 01` … `85 04`), which the
 Report Reference descriptors are to map to the four input Reports (M4).
+
+### K33. `bthidd/gatt.c` against the test mouse, encrypted (2026-12-19)
+
+`tools/gattprobe -e -v -n 15`, with the `hcsecd` of D18 run in place of
+the stock one:
+
+- With `SO_L2CAP_ENCRYPTED` the connect completed only after `hcsecd`
+  had encrypted the link with the stored key, as K14 read from the
+  kernel source: the first use of that path on hardware.
+- HID Information, refused before (K32), read `01 01 00 03`. HOGP
+  defines its fields; reading them is for M4.
+- Report Reference descriptors (Report ID, Report Type): 0x0015 →
+  `02 01`, 0x0019 → `01 01`, 0x001d → `03 01`, 0x0021 → `04 01`,
+  0x0025 → `02 02`. With Report Type 1 as Input and 2 as Output (to be
+  checked against HOGP in M4): four input reports with IDs 1 to 4, and
+  an output report with ID 2. The Report Map's collections with those
+  IDs: ID 1 a mouse (buttons, X and Y, wheel, AC Pan), ID 2 a keyboard
+  with LED output, ID 3 consumer control, ID 4 system control.
+- Writing 0x0001 to the six CCC descriptors of characteristics that
+  notify succeeded. The Boot Mouse Input Report's descriptor already
+  read `01 00` before we wrote it.
+- While the mouse moved, 752 notifications arrived in 15 s, all on
+  0x0019, the Report with ID 1, the mouse report; none on the Boot Mouse
+  Input Report, as expected with Protocol Mode 01 (Report Protocol).
+- Battery Level still answered Attribute Not Found (K32).
