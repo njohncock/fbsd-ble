@@ -46,7 +46,7 @@ so each source must be one whose use cannot stop that.
 | S6 | FreeBSD Foundation Laptop Support and Usability project | `github.com/FreeBSDFoundation/proj-laptop`: README, monthly updates 2026-04 to 2026-07, issues #44 and #113; the Foundation blog post "FreeBSD Closes the Laptop Gap: Year One Project Update" (2025-12-18); the 2024 Q4 status report. Read 2026-12-19. | Project status pages (no code used) | Read |
 | S7 | FreeBSD commit lists for the Bluetooth paths on `main` | `cgit.freebsd.org/src/log/` for `sys/netgraph/bluetooth`, `usr.sbin/bluetooth`, `lib/libbluetooth`, and bug 265066's commit mails (`4ae0fa8a2f8b`). Read 2026-12-19. | Status information | Read |
 | S8 | "martinfilla/bluetooth", FreeBSD Wiki | `wiki.freebsd.org/martinfilla/bluetooth`, last edited 2026-08-13 by martinfilla; saved by the user from a browser (the wiki blocks automated access) and read 2026-12-19. An orientation guide to the stack: users' setup, the node topology, source layout and naming, and "Where Help Is Needed". No code. | Wiki text, no licence stated (the "GPL licensed" footer is the MoinMoin wiki software's, not the page's). Used for orientation only; every claim taken from it is checked against S2. | Read |
-| S9 | OpenSSL 3.5 manual pages | The base system's copies, `/usr/share/openssl/man` (OpenSSL 3.5.9): `EVP_EncryptInit(3)`, `EVP_MAC(3)`, `EVP_MAC-CMAC(7)`, `EVP_PKEY-EC(7)`, `EVP_PKEY_fromdata(3)`, `EVP_PKEY_public_check(3)`, `EVP_PKEY_derive(3)`, `EVP_PKEY_Q_keygen(3)`, `EVP_PKEY_get_octet_string_param(3)`. Read 2026-12-19, for the libcrypto calls in `lesm_crypto.c`. | Apache 2.0 (OpenSSL); documentation of the interface, no code copied | In use |
+| S9 | OpenSSL 3.5 manual pages | The base system's copies, `/usr/share/openssl/man` (OpenSSL 3.5.9): `EVP_EncryptInit(3)`, `EVP_MAC(3)`, `EVP_MAC-CMAC(7)`, `EVP_PKEY-EC(7)`, `EVP_PKEY_fromdata(3)`, `EVP_PKEY_public_check(3)`, `EVP_PKEY_derive(3)`, `EVP_PKEY_Q_keygen(3)`, `EVP_PKEY_get_octet_string_param(3)`. Read 2026-12-19, for the libcrypto calls in `btsm_crypto.c`. | Apache 2.0 (OpenSSL); documentation of the interface, no code copied | In use |
 
 ### Excluded
 
@@ -410,14 +410,14 @@ debug key pair is data set 1's key A. S9: libcrypto's
 `EVP_PKEY_public_check(3)` does the full public key validation of
 SP 800-56A rev. 3 for EC keys.
 
-### D13. SMP cryptography in hcsecd/lesm_crypto.c, in wire byte order (2026-12-19)
+### D13. SMP cryptography in hcsecd/btsm_crypto.c, in wire byte order (2026-12-19)
 
 The functions of K23 and P-256 key generation and DHKey computation are
-in `usr.sbin/bluetooth/hcsecd/lesm_crypto.[ch]`, on libcrypto (D7). Every
+in `usr.sbin/bluetooth/hcsecd/btsm_crypto.[ch]`, on libcrypto (D7). Every
 value is passed in the order it has in SMP PDUs and HCI commands, least
 significant octet first, so the protocol code copies fields in and out
 without reversing them; the functions reverse internally. ATF tests in
-`hcsecd/tests/lesm_crypto_test.c` check every sample data set of K23 and
+`hcsecd/tests/btsm_crypto_test.c` check every sample data set of K23 and
 that invalid public keys are refused: 13 test cases, all passing with
 kyua on FreeBSD 15.1, WARNS 6, clean under valgrind. Not yet built into
 `hcsecd` itself: that comes with the pairing code. Upstream will also need
@@ -442,12 +442,20 @@ the firmware loaders differ (and `/usr/src` carries the local AX201
 patch). So code written against `main` can be tested on 15.1 by
 rebuilding only the changed userland programs and kernel modules.
 
-### D15. The prefix `lesm`, not `smp` (2026-12-19)
+### D15. The prefix `btsm`, not `smp` or `lesm` (2026-12-19)
 
-At the user's suggestion: in FreeBSD, SMP means symmetric multiprocessing
-(`options SMP`, `<sys/smp.h>`, `<machine/smp.h>`, `smp_rendezvous()`).
-The Bluetooth code only uses the Security Manager's SMP with a prefix
-(`NG_L2CAP_SMP_CID`, `NG_L2CAP_L2CA_IDTYPE_SMP`, S2). So the new files
-and names use `lesm` ("LE Security Manager"): `lesm.[ch]`,
-`lesm_crypto.[ch]`, `lesm_*()`, `LESM_*`. Comments still call the
+At the user's suggestions. First: in FreeBSD, SMP means symmetric
+multiprocessing (`options SMP`, `<sys/smp.h>`, `<machine/smp.h>`,
+`smp_rendezvous()`), and the Bluetooth code only uses the Security
+Manager's SMP with a prefix (`NG_L2CAP_SMP_CID`,
+`NG_L2CAP_L2CA_IDTYPE_SMP`, S2). Second: the names should not tie the
+code to LE, in case the work grows into a wider update of the stack.
+S1 shows the Security Manager is not LE-only: it also runs over BR/EDR on
+fixed channel 0x0007 (Vol 3, Part A, Table 2.1) for cross-transport key
+derivation with h6 and h7 (Vol 3, Part H, §2.3.5.7, §2.4.2.4, §2.4.2.5).
+Classic pairing's own functions (f1, g, f2, f3, h3, h4, h5; Vol 2, Part
+H, §7.7) belong to the controller, so a host-side classic SSP in
+`hcsecd` needs no cryptography of its own (K4). So the files and names
+use `btsm` ("Bluetooth Security Manager"): `btsm.[ch]`,
+`btsm_crypto.[ch]`, `btsm_*()`, `BTSM_*`. Comments still call the
 protocol SMP, as the specification does.

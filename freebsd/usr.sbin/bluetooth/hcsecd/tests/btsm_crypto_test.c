@@ -26,7 +26,7 @@
  */
 
 /*
- * Tests for lesm_crypto.c against the specification's sample data
+ * Tests for btsm_crypto.c against the specification's sample data
  * (Bluetooth Core v7.0, Vol 3, Part H, Section 2.2 and Appendix D; Vol 2,
  * Part G, Section 7.1.2).  The specification prints every value most
  * significant octet first; hex() turns that into the least significant
@@ -41,7 +41,7 @@
 
 #include <atf-c.h>
 
-#include "lesm_crypto.h"
+#include "btsm_crypto.h"
 
 /* Parse hex digits, ignoring spaces, into n octets, in reverse order. */
 static void
@@ -104,7 +104,7 @@ ATF_TC_BODY(c1, tc)
 	hex(pres, 7, "05000800000302");
 	hex(ia, 6, "A1A2A3A4A5A6");
 	hex(ra, 6, "B1B2B3B4B5B6");
-	ATF_REQUIRE(lesm_c1(k, r, preq, pres, 1, ia, 0, ra, out) == 0);
+	ATF_REQUIRE(btsm_c1(k, r, preq, pres, 1, ia, 0, ra, out) == 0);
 	CHECK(out, "1E1E3FEF878988EAD2A74DC5BEF13B86", 16);
 }
 
@@ -117,7 +117,7 @@ ATF_TC_BODY(s1, tc)
 	hex(k, 16, "00000000000000000000000000000000");
 	hex(r1, 16, "000F0E0D0C0B0A091122334455667788");
 	hex(r2, 16, "010203040506070899AABBCCDDEEFF00");
-	ATF_REQUIRE(lesm_s1(k, r1, r2, out) == 0);
+	ATF_REQUIRE(btsm_s1(k, r1, r2, out) == 0);
 	CHECK(out, "9a1fe1f0e8b0f49b5b4216ae796da062", 16);
 }
 
@@ -145,7 +145,7 @@ ATF_TC_BODY(aes_cmac, tc)
 	hex_be(k, 16, "2b7e1516 28aed2a6 abf71588 09cf4f3c");
 	hex_be(m, 64, msg);
 	for (i = 0; i < nitems(v); i++) {
-		ATF_REQUIRE(lesm_aes_cmac(k, m, v[i].len, mac) == 0);
+		ATF_REQUIRE(btsm_aes_cmac(k, m, v[i].len, mac) == 0);
 		hex_be(want, 16, v[i].mac);
 		ATF_CHECK_MSG(memcmp(mac, want, 16) == 0,
 		    "AES-CMAC, %zu octets", v[i].len);
@@ -174,7 +174,7 @@ ATF_TC_BODY(f4, tc)
 	hex(u, 32, U);
 	hex(v, 32, V);
 	hex(x, 16, X);
-	ATF_REQUIRE(lesm_f4(u, v, x, 0, out) == 0);
+	ATF_REQUIRE(btsm_f4(u, v, x, 0, out) == 0);
 	CHECK(out, "f2c916f1 07a9bd1c f1eda1be a974872d", 16);
 }
 
@@ -189,7 +189,7 @@ ATF_TC_BODY(f5, tc)
 	hex(n2, 16, N2);
 	hex(a1, 6, A1);
 	hex(a2, 6, A2);
-	ATF_REQUIRE(lesm_f5(w, n1, n2, 0, a1, 0, a2, mackey, ltk) == 0);
+	ATF_REQUIRE(btsm_f5(w, n1, n2, 0, a1, 0, a2, mackey, ltk) == 0);
 	CHECK(mackey, MACKEY, 16);
 	CHECK(ltk, "69867911 69d7cd23 980522b5 94750a38", 16);
 }
@@ -208,7 +208,7 @@ ATF_TC_BODY(f6, tc)
 	hex(iocap, 3, "010102");
 	hex(a1, 6, A1);
 	hex(a2, 6, A2);
-	ATF_REQUIRE(lesm_f6(w, n1, n2, r, iocap, 0, a1, 0, a2, out) == 0);
+	ATF_REQUIRE(btsm_f6(w, n1, n2, r, iocap, 0, a1, 0, a2, out) == 0);
 	CHECK(out, "e3c47398 9cd0e8c5 d26c0b09 da958f61", 16);
 }
 
@@ -223,7 +223,7 @@ ATF_TC_BODY(g2, tc)
 	hex(v, 32, V);
 	hex(x, 16, X);
 	hex(y, 16, "a6e8e7cc 25a75f6e 216583f7 ff3dc4cf");
-	ATF_REQUIRE(lesm_g2(u, v, x, y, &value) == 0);
+	ATF_REQUIRE(btsm_g2(u, v, x, y, &value) == 0);
 	ATF_CHECK_EQ(0x2f9ed5ba, value);
 	ATF_CHECK_EQ(838762, 0x012eb72a % 1000000);
 }
@@ -235,11 +235,11 @@ ATF_TC_BODY(h6_h7, tc)
 	uint8_t w[16], salt[16], out[16];
 
 	hex(w, 16, "ec0234a3 57c8ad05 341010a6 0a397d9b");
-	ATF_REQUIRE(lesm_h6(w, LESM_KEYID_LEBR, out) == 0);
+	ATF_REQUIRE(btsm_h6(w, BTSM_KEYID_LEBR, out) == 0);
 	CHECK(out, "2d9ae102 e76dc91c e8d3a9e2 80b16399", 16);
 
 	hex(salt, 16, "00000000 00000000 00000000 746D7031");
-	ATF_REQUIRE(lesm_h7(salt, w, out) == 0);
+	ATF_REQUIRE(btsm_h7(salt, w, out) == 0);
 	CHECK(out, "fb173597 c6a3c0ec d2998c2a 75a57011", 16);
 }
 
@@ -254,20 +254,20 @@ ATF_TC_BODY(key_conversion, tc)
 
 	hex(ltk, 16, "368df9bc e3264b58 bd066c33 334fbf64");
 	hex(salt, 16, "00000000 00000000 00000000 746D7031");
-	ATF_REQUIRE(lesm_h7(salt, ltk, ik) == 0);		/* CT2 = 1 */
-	ATF_REQUIRE(lesm_h6(ik, LESM_KEYID_LEBR, out) == 0);
+	ATF_REQUIRE(btsm_h7(salt, ltk, ik) == 0);		/* CT2 = 1 */
+	ATF_REQUIRE(btsm_h6(ik, BTSM_KEYID_LEBR, out) == 0);
 	CHECK(out, "287ad379 dca40253 0a39f1f4 3047b835", 16);
-	ATF_REQUIRE(lesm_h6(ltk, LESM_KEYID_TMP1, ik) == 0);	/* CT2 = 0 */
-	ATF_REQUIRE(lesm_h6(ik, LESM_KEYID_LEBR, out) == 0);
+	ATF_REQUIRE(btsm_h6(ltk, BTSM_KEYID_TMP1, ik) == 0);	/* CT2 = 0 */
+	ATF_REQUIRE(btsm_h6(ik, BTSM_KEYID_LEBR, out) == 0);
 	CHECK(out, "bc1ca4ef 633fc1bd 0d8230af ee388fb0", 16);
 
 	hex(lk, 16, "05040302 01000908 07060504 03020100");
 	hex(salt, 16, "00000000 00000000 00000000 746D7032");
-	ATF_REQUIRE(lesm_h7(salt, lk, ik) == 0);			/* CT2 = 1 */
-	ATF_REQUIRE(lesm_h6(ik, LESM_KEYID_BRLE, out) == 0);
+	ATF_REQUIRE(btsm_h7(salt, lk, ik) == 0);			/* CT2 = 1 */
+	ATF_REQUIRE(btsm_h6(ik, BTSM_KEYID_BRLE, out) == 0);
 	CHECK(out, "e85e09eb 5eccb3e2 69418a13 3211bc79", 16);
-	ATF_REQUIRE(lesm_h6(lk, LESM_KEYID_TMP2, ik) == 0);	/* CT2 = 0 */
-	ATF_REQUIRE(lesm_h6(ik, LESM_KEYID_BRLE, out) == 0);
+	ATF_REQUIRE(btsm_h6(lk, BTSM_KEYID_TMP2, ik) == 0);	/* CT2 = 0 */
+	ATF_REQUIRE(btsm_h6(ik, BTSM_KEYID_BRLE, out) == 0);
 	CHECK(out, "a813fb72 f1a3dfa1 8a2c9a43 f10d0a30", 16);
 }
 
@@ -279,7 +279,7 @@ ATF_TC_BODY(ah, tc)
 
 	hex(irk, 16, "ec0234a3 57c8ad05 341010a6 0a397d9b");
 	hex(r, 3, "708194");
-	ATF_REQUIRE(lesm_ah(irk, r, out) == 0);
+	ATF_REQUIRE(btsm_ah(irk, r, out) == 0);
 	CHECK(out, "0dfbaa", 3);
 }
 
@@ -314,7 +314,7 @@ ATF_TC_BODY(p256_sample_data, tc)
 {
 	uint8_t pa[32], pb[32], ax[32], ay[32], bx[32], by[32];
 	uint8_t x[32], y[32], dhkey[32];
-	struct lesm_p256 *a, *b;
+	struct btsm_p256 *a, *b;
 	size_t i;
 
 	for (i = 0; i < nitems(p256_sets); i++) {
@@ -324,22 +324,22 @@ ATF_TC_BODY(p256_sample_data, tc)
 		hex(ay, 32, p256_sets[i].ay);
 		hex(bx, 32, p256_sets[i].bx);
 		hex(by, 32, p256_sets[i].by);
-		ATF_REQUIRE((a = lesm_p256_import(pa, ax, ay)) != NULL);
-		ATF_REQUIRE((b = lesm_p256_import(pb, bx, by)) != NULL);
+		ATF_REQUIRE((a = btsm_p256_import(pa, ax, ay)) != NULL);
+		ATF_REQUIRE((b = btsm_p256_import(pb, bx, by)) != NULL);
 
-		ATF_REQUIRE(lesm_p256_public(a, x, y) == 0);
+		ATF_REQUIRE(btsm_p256_public(a, x, y) == 0);
 		ATF_CHECK(memcmp(x, ax, 32) == 0 && memcmp(y, ay, 32) == 0);
 
-		ATF_REQUIRE(lesm_p256_dhkey(a, bx, by, dhkey) == 0);
+		ATF_REQUIRE(btsm_p256_dhkey(a, bx, by, dhkey) == 0);
 		CHECK(dhkey, p256_sets[i].dhkey, 32);
-		ATF_REQUIRE(lesm_p256_dhkey(b, ax, ay, dhkey) == 0);
+		ATF_REQUIRE(btsm_p256_dhkey(b, ax, ay, dhkey) == 0);
 		CHECK(dhkey, p256_sets[i].dhkey, 32);
 
 		/* A public key that does not match the private one. */
-		ATF_CHECK(lesm_p256_import(pa, bx, by) == NULL);
+		ATF_CHECK(btsm_p256_import(pa, bx, by) == NULL);
 
-		lesm_p256_free(a);
-		lesm_p256_free(b);
+		btsm_p256_free(a);
+		btsm_p256_free(b);
 	}
 }
 
@@ -348,28 +348,28 @@ ATF_TC_WITHOUT_HEAD(p256_invalid_key);
 ATF_TC_BODY(p256_invalid_key, tc)
 {
 	uint8_t x[32], y[32], dhkey[32];
-	struct lesm_p256 *a;
+	struct btsm_p256 *a;
 
-	ATF_REQUIRE((a = lesm_p256_generate()) != NULL);
+	ATF_REQUIRE((a = btsm_p256_generate()) != NULL);
 
 	/* Not on the curve: data set 1's B with one bit of y changed. */
 	hex(x, 32, p256_sets[0].bx);
 	hex(y, 32, p256_sets[0].by);
 	y[0] ^= 1;
-	ATF_CHECK(lesm_p256_dhkey(a, x, y, dhkey) == -1);
+	ATF_CHECK(btsm_p256_dhkey(a, x, y, dhkey) == -1);
 
 	/* The point at infinity has no affine encoding: all zeros. */
 	memset(x, 0, sizeof(x));
 	memset(y, 0, sizeof(y));
-	ATF_CHECK(lesm_p256_dhkey(a, x, y, dhkey) == -1);
+	ATF_CHECK(btsm_p256_dhkey(a, x, y, dhkey) == -1);
 
 	/* x = p, out of range (Vol 2, Part H, Section 7.6). */
 	hex(x, 32, "ffffffff 00000001 00000000 00000000"
 	    "00000000 ffffffff ffffffff ffffffff");
 	hex(y, 32, p256_sets[0].by);
-	ATF_CHECK(lesm_p256_dhkey(a, x, y, dhkey) == -1);
+	ATF_CHECK(btsm_p256_dhkey(a, x, y, dhkey) == -1);
 
-	lesm_p256_free(a);
+	btsm_p256_free(a);
 }
 
 /* Two generated key pairs agree on the DHKey. */
@@ -377,18 +377,18 @@ ATF_TC_WITHOUT_HEAD(p256_generate);
 ATF_TC_BODY(p256_generate, tc)
 {
 	uint8_t ax[32], ay[32], bx[32], by[32], k1[32], k2[32];
-	struct lesm_p256 *a, *b;
+	struct btsm_p256 *a, *b;
 
-	ATF_REQUIRE((a = lesm_p256_generate()) != NULL);
-	ATF_REQUIRE((b = lesm_p256_generate()) != NULL);
-	ATF_REQUIRE(lesm_p256_public(a, ax, ay) == 0);
-	ATF_REQUIRE(lesm_p256_public(b, bx, by) == 0);
+	ATF_REQUIRE((a = btsm_p256_generate()) != NULL);
+	ATF_REQUIRE((b = btsm_p256_generate()) != NULL);
+	ATF_REQUIRE(btsm_p256_public(a, ax, ay) == 0);
+	ATF_REQUIRE(btsm_p256_public(b, bx, by) == 0);
 	ATF_CHECK(memcmp(ax, bx, 32) != 0);
-	ATF_REQUIRE(lesm_p256_dhkey(a, bx, by, k1) == 0);
-	ATF_REQUIRE(lesm_p256_dhkey(b, ax, ay, k2) == 0);
+	ATF_REQUIRE(btsm_p256_dhkey(a, bx, by, k1) == 0);
+	ATF_REQUIRE(btsm_p256_dhkey(b, ax, ay, k2) == 0);
 	ATF_CHECK(memcmp(k1, k2, 32) == 0);
-	lesm_p256_free(a);
-	lesm_p256_free(b);
+	btsm_p256_free(a);
+	btsm_p256_free(b);
 }
 
 ATF_TP_ADD_TCS(tp)
