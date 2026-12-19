@@ -1200,3 +1200,23 @@ S2, `sys/netgraph/bluetooth`, read before changing them:
   encrypted (`P2P`) and `bthidd` logged "HID over GATT ready". The
   "Securing" line is LOG_INFO, which the default `syslog.conf` does not
   write to `/var/log/messages`.
+
+### K44. Why an LE link closed was not recorded (2026-12-20)
+
+- At 22:45:44 on 2026-12-19 the mouse's link closed about 6 minutes
+  after D26's test, and the mouse came back about 30 s later, after
+  clicks. The cause cannot be told: `hcsecd` logged the close at
+  LOG_DEBUG, without the reason.
+- **Disconnection Complete** (Core v7.0, Vol 4, Part E, §7.7.5): Status,
+  Connection_Handle, Reason; the Reason is a controller error code
+  (Vol 1, Part F, §1.3), e.g. 0x08 Connection Timeout, 0x13 Remote User
+  Terminated Connection, 0x16 Connection Terminated by Local Host,
+  0x22 LL Response Timeout, 0x3B Unacceptable Connection Parameters,
+  0x3D Connection Terminated due to MIC Failure.
+- `hcsecd` now logs the close of each LE link it tracks at LOG_NOTICE
+  with the reason's name and code.
+- Suspects, to be checked against the reasons seen: the kernel's LE
+  Create Connection asks for a 32 s supervision timeout (0x0C80, the
+  maximum, §7.8.12) and an 18.75 ms interval, outside HOGP v1.2
+  Table 7.4; and `ng_l2cap_process_cmd_urq` answers a Connection
+  Parameter Update Request with "accepted" without applying it.

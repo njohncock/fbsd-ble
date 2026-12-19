@@ -131,6 +131,40 @@ reason_name(uint8_t reason)
 	return ("Unknown reason");
 }
 
+/*
+ * Why a link closed: the Reason of Disconnection Complete, a controller
+ * error code (Vol 1, Part F, Section 1.3).  Only those that end links.
+ */
+static const char *
+discon_reason_name(uint8_t reason)
+{
+	static const struct {
+		uint8_t		code;
+		const char	*name;
+	} names[] = {
+		{ 0x08, "Connection Timeout" },
+		{ 0x13, "Remote User Terminated Connection" },
+		{ 0x14, "Remote Device Terminated Connection due to Low " \
+		    "Resources" },
+		{ 0x15, "Remote Device Terminated Connection due to Power " \
+		    "Off" },
+		{ 0x16, "Connection Terminated by Local Host" },
+		{ 0x1a, "Unsupported Remote Feature" },
+		{ 0x1f, "Unspecified Error" },
+		{ 0x22, "LL Response Timeout" },
+		{ 0x28, "Instant Passed" },
+		{ 0x3b, "Unacceptable Connection Parameters" },
+		{ 0x3d, "Connection Terminated due to MIC Failure" },
+		{ 0x3e, "Connection Failed to be Established" },
+	};
+	size_t i;
+
+	for (i = 0; i < nitems(names); i++)
+		if (names[i].code == reason)
+			return (names[i].name);
+	return ("Unknown reason");
+}
+
 void
 le_init(int hci_sock)
 {
@@ -564,10 +598,12 @@ le_hci_event(struct sockaddr_hci *addr, const uint8_t *pkt, size_t len)
 			encryption_result(c, p[0], 1);
 		break;
 	case NG_HCI_EVENT_DISCON_COMPL:
-		if (len >= 3 && p[0] == 0 && (c = conn_find(addr->hci_node,
+		/* Status, Connection_Handle, Reason (Vol 4, Part E, 7.7.5) */
+		if (len >= 4 && p[0] == 0 && (c = conn_find(addr->hci_node,
 		    le16dec(&p[1]) & 0x0fff)) != NULL) {
-			syslog(LOG_DEBUG, "LE connection to %s closed",
-			    bt_ntoa(&c->peer, NULL));
+			syslog(LOG_NOTICE, "LE link to '%s' (%s) closed: %s " \
+			    "(%#04x)", name_of(c), bt_ntoa(&c->peer, NULL),
+			    discon_reason_name(p[3]), p[3]);
 			conn_free(c);
 		}
 		break;
