@@ -979,3 +979,16 @@ local name were set up as before. Then `service hcsecd restart` and
 `service bthidd start` (started with `-u`; it loaded `vkbd`); the
 installed `bthidd` logged "HID over GATT ready" 18 s later, and the user
 confirmed the mouse works.
+
+### K39. A fresh pairing with the installed build (2026-12-19)
+
+The mouse was forgotten (its `hcsecd.conf` and `bthidd.conf` entries and
+LE key removed, `bthidd` stopped with no device left), then paired again
+the documented way: an `hcsecd.conf` entry, `bthidcontrol query` for its
+`bthidd.conf` entry, and `bthidd` restarted. In pairing mode the mouse used a new address,
+13:08:ac:00:08:a6 (as K10). `hcsecd` logged "Paired with 'KM BT5.0'
+(13:08:ac:00:08:a6): LE legacy pairing, unauthenticated, 16-octet key",
+the first pairing since K28 made by the installed build, and `bthidd`
+logged "HID over GATT ready" 2 s later; the user confirmed the mouse
+works. Nothing of the old address was left in either file or the LE key
+file.
