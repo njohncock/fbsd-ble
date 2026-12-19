@@ -44,92 +44,92 @@
  *  - Addresses are 6 octets, least significant first, like bdaddr_t, with
  *    the address type separately (0 public, 1 random).
  *
- * smp_aes_cmac() is the exception: it is AES-CMAC on an octet string,
+ * lesm_aes_cmac() is the exception: it is AES-CMAC on an octet string,
  * which has no integer byte order (RFC 4493; Section 2.2.5).
  *
  * The functions return 0 on success and -1 if libcrypto fails.
  */
 
-#ifndef _SMP_CRYPTO_H_
-#define _SMP_CRYPTO_H_
+#ifndef _LESM_CRYPTO_H_
+#define _LESM_CRYPTO_H_
 
 #include <stddef.h>
 #include <stdint.h>
 
-#define	SMP_KEY_SIZE		16	/* keys, nonces, confirm values */
-#define	SMP_P256_SIZE		32	/* a P-256 coordinate or DHKey */
-#define	SMP_ADDR_SIZE		6
-#define	SMP_PAIRING_CMD_SIZE	7	/* Pairing Request or Response */
-#define	SMP_IOCAP_SIZE		3
+#define	LESM_KEY_SIZE		16	/* keys, nonces, confirm values */
+#define	LESM_P256_SIZE		32	/* a P-256 coordinate or DHKey */
+#define	LESM_ADDR_SIZE		6
+#define	LESM_PAIRING_CMD_SIZE	7	/* Pairing Request or Response */
+#define	LESM_IOCAP_SIZE		3
 
 /* keyIDs for h6 (Vol 3, Part H, Sections 2.4.2.4 and 2.4.2.5) */
-#define	SMP_KEYID_TMP1		0x746d7031	/* "tmp1" */
-#define	SMP_KEYID_TMP2		0x746d7032	/* "tmp2" */
-#define	SMP_KEYID_LEBR		0x6c656272	/* "lebr" */
-#define	SMP_KEYID_BRLE		0x62726c65	/* "brle" */
+#define	LESM_KEYID_TMP1		0x746d7031	/* "tmp1" */
+#define	LESM_KEYID_TMP2		0x746d7032	/* "tmp2" */
+#define	LESM_KEYID_LEBR		0x6c656272	/* "lebr" */
+#define	LESM_KEYID_BRLE		0x62726c65	/* "brle" */
 
-struct smp_p256;
+struct lesm_p256;
 
 /* AES-128 and AES-CMAC (Sections 2.2.1 and 2.2.5) */
-int	smp_e(const uint8_t k[SMP_KEY_SIZE], const uint8_t in[SMP_KEY_SIZE],
-	    uint8_t out[SMP_KEY_SIZE]);
-int	smp_aes_cmac(const uint8_t k[SMP_KEY_SIZE], const uint8_t *m,
-	    size_t len, uint8_t mac[SMP_KEY_SIZE]);
+int	lesm_e(const uint8_t k[LESM_KEY_SIZE], const uint8_t in[LESM_KEY_SIZE],
+	    uint8_t out[LESM_KEY_SIZE]);
+int	lesm_aes_cmac(const uint8_t k[LESM_KEY_SIZE], const uint8_t *m,
+	    size_t len, uint8_t mac[LESM_KEY_SIZE]);
 
 /* Random address hash (Section 2.2.2) */
-int	smp_ah(const uint8_t irk[SMP_KEY_SIZE], const uint8_t r[3],
+int	lesm_ah(const uint8_t irk[LESM_KEY_SIZE], const uint8_t r[3],
 	    uint8_t hash[3]);
 
 /* LE legacy pairing (Sections 2.2.3 and 2.2.4) */
-int	smp_c1(const uint8_t k[SMP_KEY_SIZE], const uint8_t r[SMP_KEY_SIZE],
-	    const uint8_t preq[SMP_PAIRING_CMD_SIZE],
-	    const uint8_t pres[SMP_PAIRING_CMD_SIZE],
-	    uint8_t iat, const uint8_t ia[SMP_ADDR_SIZE],
-	    uint8_t rat, const uint8_t ra[SMP_ADDR_SIZE],
-	    uint8_t confirm[SMP_KEY_SIZE]);
-int	smp_s1(const uint8_t k[SMP_KEY_SIZE], const uint8_t r1[SMP_KEY_SIZE],
-	    const uint8_t r2[SMP_KEY_SIZE], uint8_t stk[SMP_KEY_SIZE]);
+int	lesm_c1(const uint8_t k[LESM_KEY_SIZE], const uint8_t r[LESM_KEY_SIZE],
+	    const uint8_t preq[LESM_PAIRING_CMD_SIZE],
+	    const uint8_t pres[LESM_PAIRING_CMD_SIZE],
+	    uint8_t iat, const uint8_t ia[LESM_ADDR_SIZE],
+	    uint8_t rat, const uint8_t ra[LESM_ADDR_SIZE],
+	    uint8_t confirm[LESM_KEY_SIZE]);
+int	lesm_s1(const uint8_t k[LESM_KEY_SIZE], const uint8_t r1[LESM_KEY_SIZE],
+	    const uint8_t r2[LESM_KEY_SIZE], uint8_t stk[LESM_KEY_SIZE]);
 
 /* LE Secure Connections (Sections 2.2.6 to 2.2.11) */
-int	smp_f4(const uint8_t u[SMP_P256_SIZE], const uint8_t v[SMP_P256_SIZE],
-	    const uint8_t x[SMP_KEY_SIZE], uint8_t z,
-	    uint8_t confirm[SMP_KEY_SIZE]);
-int	smp_f5(const uint8_t w[SMP_P256_SIZE], const uint8_t n1[SMP_KEY_SIZE],
-	    const uint8_t n2[SMP_KEY_SIZE],
-	    uint8_t a1t, const uint8_t a1[SMP_ADDR_SIZE],
-	    uint8_t a2t, const uint8_t a2[SMP_ADDR_SIZE],
-	    uint8_t mackey[SMP_KEY_SIZE], uint8_t ltk[SMP_KEY_SIZE]);
-int	smp_f6(const uint8_t w[SMP_KEY_SIZE], const uint8_t n1[SMP_KEY_SIZE],
-	    const uint8_t n2[SMP_KEY_SIZE], const uint8_t r[SMP_KEY_SIZE],
-	    const uint8_t iocap[SMP_IOCAP_SIZE],
-	    uint8_t a1t, const uint8_t a1[SMP_ADDR_SIZE],
-	    uint8_t a2t, const uint8_t a2[SMP_ADDR_SIZE],
-	    uint8_t check[SMP_KEY_SIZE]);
-int	smp_g2(const uint8_t u[SMP_P256_SIZE], const uint8_t v[SMP_P256_SIZE],
-	    const uint8_t x[SMP_KEY_SIZE], const uint8_t y[SMP_KEY_SIZE],
+int	lesm_f4(const uint8_t u[LESM_P256_SIZE], const uint8_t v[LESM_P256_SIZE],
+	    const uint8_t x[LESM_KEY_SIZE], uint8_t z,
+	    uint8_t confirm[LESM_KEY_SIZE]);
+int	lesm_f5(const uint8_t w[LESM_P256_SIZE], const uint8_t n1[LESM_KEY_SIZE],
+	    const uint8_t n2[LESM_KEY_SIZE],
+	    uint8_t a1t, const uint8_t a1[LESM_ADDR_SIZE],
+	    uint8_t a2t, const uint8_t a2[LESM_ADDR_SIZE],
+	    uint8_t mackey[LESM_KEY_SIZE], uint8_t ltk[LESM_KEY_SIZE]);
+int	lesm_f6(const uint8_t w[LESM_KEY_SIZE], const uint8_t n1[LESM_KEY_SIZE],
+	    const uint8_t n2[LESM_KEY_SIZE], const uint8_t r[LESM_KEY_SIZE],
+	    const uint8_t iocap[LESM_IOCAP_SIZE],
+	    uint8_t a1t, const uint8_t a1[LESM_ADDR_SIZE],
+	    uint8_t a2t, const uint8_t a2[LESM_ADDR_SIZE],
+	    uint8_t check[LESM_KEY_SIZE]);
+int	lesm_g2(const uint8_t u[LESM_P256_SIZE], const uint8_t v[LESM_P256_SIZE],
+	    const uint8_t x[LESM_KEY_SIZE], const uint8_t y[LESM_KEY_SIZE],
 	    uint32_t *value);
-int	smp_h6(const uint8_t w[SMP_KEY_SIZE], uint32_t keyid,
-	    uint8_t out[SMP_KEY_SIZE]);
-int	smp_h7(const uint8_t salt[SMP_KEY_SIZE], const uint8_t w[SMP_KEY_SIZE],
-	    uint8_t out[SMP_KEY_SIZE]);
+int	lesm_h6(const uint8_t w[LESM_KEY_SIZE], uint32_t keyid,
+	    uint8_t out[LESM_KEY_SIZE]);
+int	lesm_h7(const uint8_t salt[LESM_KEY_SIZE], const uint8_t w[LESM_KEY_SIZE],
+	    uint8_t out[LESM_KEY_SIZE]);
 
 /*
  * P-256 key pairs (Section 2.3.5.6.1).  Coordinates and the DHKey are
  * least significant octet first, as in the Pairing Public Key command
- * (Section 3.5.6).  smp_p256_dhkey() fails if the peer's key is not a
+ * (Section 3.5.6).  lesm_p256_dhkey() fails if the peer's key is not a
  * valid point on the curve, which the specification requires the
  * receiver to check (Section 2.3.5.6.1).
  */
-struct smp_p256	*smp_p256_generate(void);
-struct smp_p256	*smp_p256_import(const uint8_t priv[SMP_P256_SIZE],
-		    const uint8_t x[SMP_P256_SIZE],
-		    const uint8_t y[SMP_P256_SIZE]);
-void		 smp_p256_free(struct smp_p256 *key);
-int		 smp_p256_public(const struct smp_p256 *key,
-		    uint8_t x[SMP_P256_SIZE], uint8_t y[SMP_P256_SIZE]);
-int		 smp_p256_dhkey(const struct smp_p256 *key,
-		    const uint8_t px[SMP_P256_SIZE],
-		    const uint8_t py[SMP_P256_SIZE],
-		    uint8_t dhkey[SMP_P256_SIZE]);
+struct lesm_p256	*lesm_p256_generate(void);
+struct lesm_p256	*lesm_p256_import(const uint8_t priv[LESM_P256_SIZE],
+		    const uint8_t x[LESM_P256_SIZE],
+		    const uint8_t y[LESM_P256_SIZE]);
+void		 lesm_p256_free(struct lesm_p256 *key);
+int		 lesm_p256_public(const struct lesm_p256 *key,
+		    uint8_t x[LESM_P256_SIZE], uint8_t y[LESM_P256_SIZE]);
+int		 lesm_p256_dhkey(const struct lesm_p256 *key,
+		    const uint8_t px[LESM_P256_SIZE],
+		    const uint8_t py[LESM_P256_SIZE],
+		    uint8_t dhkey[LESM_P256_SIZE]);
 
-#endif /* !_SMP_CRYPTO_H_ */
+#endif /* !_LESM_CRYPTO_H_ */

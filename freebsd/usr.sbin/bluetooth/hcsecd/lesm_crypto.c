@@ -27,7 +27,7 @@
 
 /*
  * LE Security Manager cryptographic functions on libcrypto.  See
- * smp_crypto.h for the byte order.  The specification's definitions are
+ * lesm_crypto.h for the byte order.  The specification's definitions are
  * in Bluetooth Core v7.0, Vol 3, Part H, Section 2.2; its sample data in
  * Appendix D and Vol 2, Part G, Section 7.1.2 are the tests.
  */
@@ -41,14 +41,14 @@
 #include <openssl/evp.h>
 #include <openssl/param_build.h>
 
-#include "smp_crypto.h"
+#include "lesm_crypto.h"
 
-struct smp_p256 {
+struct lesm_p256 {
 	EVP_PKEY	*pkey;
 };
 
 /* f5's SALT (Section 2.2.7), most significant octet first */
-static const uint8_t f5_salt[SMP_KEY_SIZE] = {
+static const uint8_t f5_salt[LESM_KEY_SIZE] = {
 	0x6c, 0x88, 0x83, 0x91, 0xaa, 0xf5, 0xa5, 0x38,
 	0x60, 0x37, 0x0b, 0xdb, 0x5a, 0x60, 0x83, 0xbe
 };
@@ -68,8 +68,8 @@ swap_copy(uint8_t *dst, const uint8_t *src, size_t n)
  * the specification write it (Section 2.2.1).
  */
 static int
-aes128_be(const uint8_t k[SMP_KEY_SIZE], const uint8_t in[SMP_KEY_SIZE],
-    uint8_t out[SMP_KEY_SIZE])
+aes128_be(const uint8_t k[LESM_KEY_SIZE], const uint8_t in[LESM_KEY_SIZE],
+    uint8_t out[LESM_KEY_SIZE])
 {
 	EVP_CIPHER_CTX *ctx;
 	int len, ret;
@@ -79,8 +79,8 @@ aes128_be(const uint8_t k[SMP_KEY_SIZE], const uint8_t in[SMP_KEY_SIZE],
 	ret = -1;
 	if (EVP_EncryptInit_ex2(ctx, EVP_aes_128_ecb(), k, NULL, NULL) == 1 &&
 	    EVP_CIPHER_CTX_set_padding(ctx, 0) == 1 &&
-	    EVP_EncryptUpdate(ctx, out, &len, in, SMP_KEY_SIZE) == 1 &&
-	    len == SMP_KEY_SIZE)
+	    EVP_EncryptUpdate(ctx, out, &len, in, LESM_KEY_SIZE) == 1 &&
+	    len == LESM_KEY_SIZE)
 		ret = 0;
 	EVP_CIPHER_CTX_free(ctx);
 
@@ -92,8 +92,8 @@ aes128_be(const uint8_t k[SMP_KEY_SIZE], const uint8_t in[SMP_KEY_SIZE],
  * f4 to h7 use it (Section 2.2).
  */
 int
-smp_aes_cmac(const uint8_t k[SMP_KEY_SIZE], const uint8_t *m, size_t len,
-    uint8_t mac[SMP_KEY_SIZE])
+lesm_aes_cmac(const uint8_t k[LESM_KEY_SIZE], const uint8_t *m, size_t len,
+    uint8_t mac[LESM_KEY_SIZE])
 {
 	EVP_MAC *cmac;
 	EVP_MAC_CTX *ctx;
@@ -112,10 +112,10 @@ smp_aes_cmac(const uint8_t k[SMP_KEY_SIZE], const uint8_t *m, size_t len,
 	params[1] = OSSL_PARAM_construct_end();
 
 	ret = -1;
-	if (EVP_MAC_init(ctx, k, SMP_KEY_SIZE, params) == 1 &&
+	if (EVP_MAC_init(ctx, k, LESM_KEY_SIZE, params) == 1 &&
 	    EVP_MAC_update(ctx, m, len) == 1 &&
-	    EVP_MAC_final(ctx, mac, &maclen, SMP_KEY_SIZE) == 1 &&
-	    maclen == SMP_KEY_SIZE)
+	    EVP_MAC_final(ctx, mac, &maclen, LESM_KEY_SIZE) == 1 &&
+	    maclen == LESM_KEY_SIZE)
 		ret = 0;
 	EVP_MAC_CTX_free(ctx);
 	EVP_MAC_free(cmac);
@@ -125,16 +125,16 @@ smp_aes_cmac(const uint8_t k[SMP_KEY_SIZE], const uint8_t *m, size_t len,
 
 /* AES-CMAC with the key and the result least significant octet first. */
 static int
-cmac_le(const uint8_t k[SMP_KEY_SIZE], const uint8_t *m, size_t len,
-    uint8_t out[SMP_KEY_SIZE])
+cmac_le(const uint8_t k[LESM_KEY_SIZE], const uint8_t *m, size_t len,
+    uint8_t out[LESM_KEY_SIZE])
 {
-	uint8_t kb[SMP_KEY_SIZE], mac[SMP_KEY_SIZE];
+	uint8_t kb[LESM_KEY_SIZE], mac[LESM_KEY_SIZE];
 	int ret;
 
-	swap_copy(kb, k, SMP_KEY_SIZE);
-	ret = smp_aes_cmac(kb, m, len, mac);
+	swap_copy(kb, k, LESM_KEY_SIZE);
+	ret = lesm_aes_cmac(kb, m, len, mac);
 	if (ret == 0)
-		swap_copy(out, mac, SMP_KEY_SIZE);
+		swap_copy(out, mac, LESM_KEY_SIZE);
 	explicit_bzero(kb, sizeof(kb));
 	explicit_bzero(mac, sizeof(mac));
 
@@ -143,17 +143,17 @@ cmac_le(const uint8_t k[SMP_KEY_SIZE], const uint8_t *m, size_t len,
 
 /* Security function e (Section 2.2.1), least significant octet first. */
 int
-smp_e(const uint8_t k[SMP_KEY_SIZE], const uint8_t in[SMP_KEY_SIZE],
-    uint8_t out[SMP_KEY_SIZE])
+lesm_e(const uint8_t k[LESM_KEY_SIZE], const uint8_t in[LESM_KEY_SIZE],
+    uint8_t out[LESM_KEY_SIZE])
 {
-	uint8_t kb[SMP_KEY_SIZE], ib[SMP_KEY_SIZE], ob[SMP_KEY_SIZE];
+	uint8_t kb[LESM_KEY_SIZE], ib[LESM_KEY_SIZE], ob[LESM_KEY_SIZE];
 	int ret;
 
-	swap_copy(kb, k, SMP_KEY_SIZE);
-	swap_copy(ib, in, SMP_KEY_SIZE);
+	swap_copy(kb, k, LESM_KEY_SIZE);
+	swap_copy(ib, in, LESM_KEY_SIZE);
 	ret = aes128_be(kb, ib, ob);
 	if (ret == 0)
-		swap_copy(out, ob, SMP_KEY_SIZE);
+		swap_copy(out, ob, LESM_KEY_SIZE);
 	explicit_bzero(kb, sizeof(kb));
 	explicit_bzero(ib, sizeof(ib));
 	explicit_bzero(ob, sizeof(ob));
@@ -167,13 +167,13 @@ smp_e(const uint8_t k[SMP_KEY_SIZE], const uint8_t in[SMP_KEY_SIZE],
  * the result is the first 3 octets.
  */
 int
-smp_ah(const uint8_t irk[SMP_KEY_SIZE], const uint8_t r[3], uint8_t hash[3])
+lesm_ah(const uint8_t irk[LESM_KEY_SIZE], const uint8_t r[3], uint8_t hash[3])
 {
-	uint8_t rp[SMP_KEY_SIZE], out[SMP_KEY_SIZE];
+	uint8_t rp[LESM_KEY_SIZE], out[LESM_KEY_SIZE];
 
 	memset(rp, 0, sizeof(rp));
 	memcpy(rp, r, 3);
-	if (smp_e(irk, rp, out) != 0)
+	if (lesm_e(irk, rp, out) != 0)
 		return (-1);
 	memcpy(hash, out, 3);
 
@@ -187,32 +187,32 @@ smp_ah(const uint8_t irk[SMP_KEY_SIZE], const uint8_t r[3], uint8_t hash[3])
  * iat', rat', preq, pres and p2 is ra, ia, padding.
  */
 int
-smp_c1(const uint8_t k[SMP_KEY_SIZE], const uint8_t r[SMP_KEY_SIZE],
-    const uint8_t preq[SMP_PAIRING_CMD_SIZE],
-    const uint8_t pres[SMP_PAIRING_CMD_SIZE],
-    uint8_t iat, const uint8_t ia[SMP_ADDR_SIZE],
-    uint8_t rat, const uint8_t ra[SMP_ADDR_SIZE],
-    uint8_t confirm[SMP_KEY_SIZE])
+lesm_c1(const uint8_t k[LESM_KEY_SIZE], const uint8_t r[LESM_KEY_SIZE],
+    const uint8_t preq[LESM_PAIRING_CMD_SIZE],
+    const uint8_t pres[LESM_PAIRING_CMD_SIZE],
+    uint8_t iat, const uint8_t ia[LESM_ADDR_SIZE],
+    uint8_t rat, const uint8_t ra[LESM_ADDR_SIZE],
+    uint8_t confirm[LESM_KEY_SIZE])
 {
-	uint8_t p[SMP_KEY_SIZE], t[SMP_KEY_SIZE];
+	uint8_t p[LESM_KEY_SIZE], t[LESM_KEY_SIZE];
 	int i, ret;
 
 	p[0] = iat & 1;
 	p[1] = rat & 1;
-	memcpy(&p[2], preq, SMP_PAIRING_CMD_SIZE);
-	memcpy(&p[2 + SMP_PAIRING_CMD_SIZE], pres, SMP_PAIRING_CMD_SIZE);
-	for (i = 0; i < SMP_KEY_SIZE; i++)
+	memcpy(&p[2], preq, LESM_PAIRING_CMD_SIZE);
+	memcpy(&p[2 + LESM_PAIRING_CMD_SIZE], pres, LESM_PAIRING_CMD_SIZE);
+	for (i = 0; i < LESM_KEY_SIZE; i++)
 		p[i] ^= r[i];
 	ret = -1;
-	if (smp_e(k, p, t) != 0)
+	if (lesm_e(k, p, t) != 0)
 		goto out;
 
-	memcpy(&p[0], ra, SMP_ADDR_SIZE);
-	memcpy(&p[SMP_ADDR_SIZE], ia, SMP_ADDR_SIZE);
-	memset(&p[2 * SMP_ADDR_SIZE], 0, SMP_KEY_SIZE - 2 * SMP_ADDR_SIZE);
-	for (i = 0; i < SMP_KEY_SIZE; i++)
+	memcpy(&p[0], ra, LESM_ADDR_SIZE);
+	memcpy(&p[LESM_ADDR_SIZE], ia, LESM_ADDR_SIZE);
+	memset(&p[2 * LESM_ADDR_SIZE], 0, LESM_KEY_SIZE - 2 * LESM_ADDR_SIZE);
+	for (i = 0; i < LESM_KEY_SIZE; i++)
 		p[i] ^= t[i];
-	ret = smp_e(k, p, confirm);
+	ret = lesm_e(k, p, confirm);
 out:
 	explicit_bzero(p, sizeof(p));
 	explicit_bzero(t, sizeof(t));
@@ -226,15 +226,15 @@ out:
  * octet first order the input is r2[0..7] followed by r1[0..7].
  */
 int
-smp_s1(const uint8_t k[SMP_KEY_SIZE], const uint8_t r1[SMP_KEY_SIZE],
-    const uint8_t r2[SMP_KEY_SIZE], uint8_t stk[SMP_KEY_SIZE])
+lesm_s1(const uint8_t k[LESM_KEY_SIZE], const uint8_t r1[LESM_KEY_SIZE],
+    const uint8_t r2[LESM_KEY_SIZE], uint8_t stk[LESM_KEY_SIZE])
 {
-	uint8_t rp[SMP_KEY_SIZE];
+	uint8_t rp[LESM_KEY_SIZE];
 	int ret;
 
 	memcpy(&rp[0], r2, 8);
 	memcpy(&rp[8], r1, 8);
-	ret = smp_e(k, rp, stk);
+	ret = lesm_e(k, rp, stk);
 	explicit_bzero(rp, sizeof(rp));
 
 	return (ret);
@@ -253,21 +253,21 @@ put_rev(uint8_t *p, const uint8_t *v, size_t n)
 
 /* An address with its type octet in front (A1, A2 in f5 and f6). */
 static uint8_t *
-put_addr(uint8_t *p, uint8_t type, const uint8_t addr[SMP_ADDR_SIZE])
+put_addr(uint8_t *p, uint8_t type, const uint8_t addr[LESM_ADDR_SIZE])
 {
 	*p++ = type & 1;
-	return (put_rev(p, addr, SMP_ADDR_SIZE));
+	return (put_rev(p, addr, LESM_ADDR_SIZE));
 }
 
 /* f4(U, V, X, Z) = AES-CMAC_X(U || V || Z) (Section 2.2.6) */
 int
-smp_f4(const uint8_t u[SMP_P256_SIZE], const uint8_t v[SMP_P256_SIZE],
-    const uint8_t x[SMP_KEY_SIZE], uint8_t z, uint8_t confirm[SMP_KEY_SIZE])
+lesm_f4(const uint8_t u[LESM_P256_SIZE], const uint8_t v[LESM_P256_SIZE],
+    const uint8_t x[LESM_KEY_SIZE], uint8_t z, uint8_t confirm[LESM_KEY_SIZE])
 {
-	uint8_t m[2 * SMP_P256_SIZE + 1], *p;
+	uint8_t m[2 * LESM_P256_SIZE + 1], *p;
 
-	p = put_rev(m, u, SMP_P256_SIZE);
-	p = put_rev(p, v, SMP_P256_SIZE);
+	p = put_rev(m, u, LESM_P256_SIZE);
+	p = put_rev(p, v, LESM_P256_SIZE);
 	*p++ = z;
 
 	return (cmac_le(x, m, p - m, confirm));
@@ -280,39 +280,39 @@ smp_f4(const uint8_t u[SMP_P256_SIZE], const uint8_t v[SMP_P256_SIZE],
  *	LTK    = AES-CMAC_T(1 || "btle" || N1 || N2 || A1 || A2 || 256)
  */
 int
-smp_f5(const uint8_t w[SMP_P256_SIZE], const uint8_t n1[SMP_KEY_SIZE],
-    const uint8_t n2[SMP_KEY_SIZE],
-    uint8_t a1t, const uint8_t a1[SMP_ADDR_SIZE],
-    uint8_t a2t, const uint8_t a2[SMP_ADDR_SIZE],
-    uint8_t mackey[SMP_KEY_SIZE], uint8_t ltk[SMP_KEY_SIZE])
+lesm_f5(const uint8_t w[LESM_P256_SIZE], const uint8_t n1[LESM_KEY_SIZE],
+    const uint8_t n2[LESM_KEY_SIZE],
+    uint8_t a1t, const uint8_t a1[LESM_ADDR_SIZE],
+    uint8_t a2t, const uint8_t a2[LESM_ADDR_SIZE],
+    uint8_t mackey[LESM_KEY_SIZE], uint8_t ltk[LESM_KEY_SIZE])
 {
-	uint8_t m[1 + 4 + 2 * SMP_KEY_SIZE + 2 * (1 + SMP_ADDR_SIZE) + 2];
-	uint8_t wb[SMP_P256_SIZE], t[SMP_KEY_SIZE], out[SMP_KEY_SIZE];
+	uint8_t m[1 + 4 + 2 * LESM_KEY_SIZE + 2 * (1 + LESM_ADDR_SIZE) + 2];
+	uint8_t wb[LESM_P256_SIZE], t[LESM_KEY_SIZE], out[LESM_KEY_SIZE];
 	uint8_t *p;
 	int ret;
 
 	ret = -1;
-	swap_copy(wb, w, SMP_P256_SIZE);
-	if (smp_aes_cmac(f5_salt, wb, sizeof(wb), t) != 0)
+	swap_copy(wb, w, LESM_P256_SIZE);
+	if (lesm_aes_cmac(f5_salt, wb, sizeof(wb), t) != 0)
 		goto out;
 
 	p = m;
 	*p++ = 0;			/* Counter */
 	be32enc(p, 0x62746c65);		/* keyID "btle" */
 	p += 4;
-	p = put_rev(p, n1, SMP_KEY_SIZE);
-	p = put_rev(p, n2, SMP_KEY_SIZE);
+	p = put_rev(p, n1, LESM_KEY_SIZE);
+	p = put_rev(p, n2, LESM_KEY_SIZE);
 	p = put_addr(p, a1t, a1);
 	p = put_addr(p, a2t, a2);
 	be16enc(p, 256);		/* Length */
 
-	if (smp_aes_cmac(t, m, sizeof(m), out) != 0)
+	if (lesm_aes_cmac(t, m, sizeof(m), out) != 0)
 		goto out;
-	swap_copy(mackey, out, SMP_KEY_SIZE);
+	swap_copy(mackey, out, LESM_KEY_SIZE);
 	m[0] = 1;
-	if (smp_aes_cmac(t, m, sizeof(m), out) != 0)
+	if (lesm_aes_cmac(t, m, sizeof(m), out) != 0)
 		goto out;
-	swap_copy(ltk, out, SMP_KEY_SIZE);
+	swap_copy(ltk, out, LESM_KEY_SIZE);
 	ret = 0;
 out:
 	explicit_bzero(wb, sizeof(wb));
@@ -328,20 +328,20 @@ out:
  *	AES-CMAC_W(N1 || N2 || R || IOcap || A1 || A2) (Section 2.2.8)
  */
 int
-smp_f6(const uint8_t w[SMP_KEY_SIZE], const uint8_t n1[SMP_KEY_SIZE],
-    const uint8_t n2[SMP_KEY_SIZE], const uint8_t r[SMP_KEY_SIZE],
-    const uint8_t iocap[SMP_IOCAP_SIZE],
-    uint8_t a1t, const uint8_t a1[SMP_ADDR_SIZE],
-    uint8_t a2t, const uint8_t a2[SMP_ADDR_SIZE],
-    uint8_t check[SMP_KEY_SIZE])
+lesm_f6(const uint8_t w[LESM_KEY_SIZE], const uint8_t n1[LESM_KEY_SIZE],
+    const uint8_t n2[LESM_KEY_SIZE], const uint8_t r[LESM_KEY_SIZE],
+    const uint8_t iocap[LESM_IOCAP_SIZE],
+    uint8_t a1t, const uint8_t a1[LESM_ADDR_SIZE],
+    uint8_t a2t, const uint8_t a2[LESM_ADDR_SIZE],
+    uint8_t check[LESM_KEY_SIZE])
 {
-	uint8_t m[3 * SMP_KEY_SIZE + SMP_IOCAP_SIZE + 2 * (1 + SMP_ADDR_SIZE)];
+	uint8_t m[3 * LESM_KEY_SIZE + LESM_IOCAP_SIZE + 2 * (1 + LESM_ADDR_SIZE)];
 	uint8_t *p;
 
-	p = put_rev(m, n1, SMP_KEY_SIZE);
-	p = put_rev(p, n2, SMP_KEY_SIZE);
-	p = put_rev(p, r, SMP_KEY_SIZE);
-	p = put_rev(p, iocap, SMP_IOCAP_SIZE);
+	p = put_rev(m, n1, LESM_KEY_SIZE);
+	p = put_rev(p, n2, LESM_KEY_SIZE);
+	p = put_rev(p, r, LESM_KEY_SIZE);
+	p = put_rev(p, iocap, LESM_IOCAP_SIZE);
 	p = put_addr(p, a1t, a1);
 	p = put_addr(p, a2t, a2);
 
@@ -353,16 +353,16 @@ smp_f6(const uint8_t w[SMP_KEY_SIZE], const uint8_t n1[SMP_KEY_SIZE],
  * caller takes the value mod 10^6 for display.
  */
 int
-smp_g2(const uint8_t u[SMP_P256_SIZE], const uint8_t v[SMP_P256_SIZE],
-    const uint8_t x[SMP_KEY_SIZE], const uint8_t y[SMP_KEY_SIZE],
+lesm_g2(const uint8_t u[LESM_P256_SIZE], const uint8_t v[LESM_P256_SIZE],
+    const uint8_t x[LESM_KEY_SIZE], const uint8_t y[LESM_KEY_SIZE],
     uint32_t *value)
 {
-	uint8_t m[2 * SMP_P256_SIZE + SMP_KEY_SIZE], out[SMP_KEY_SIZE];
+	uint8_t m[2 * LESM_P256_SIZE + LESM_KEY_SIZE], out[LESM_KEY_SIZE];
 	uint8_t *p;
 
-	p = put_rev(m, u, SMP_P256_SIZE);
-	p = put_rev(p, v, SMP_P256_SIZE);
-	put_rev(p, y, SMP_KEY_SIZE);
+	p = put_rev(m, u, LESM_P256_SIZE);
+	p = put_rev(p, v, LESM_P256_SIZE);
+	put_rev(p, y, LESM_KEY_SIZE);
 	if (cmac_le(x, m, sizeof(m), out) != 0)
 		return (-1);
 	*value = le32dec(out);
@@ -372,8 +372,8 @@ smp_g2(const uint8_t u[SMP_P256_SIZE], const uint8_t v[SMP_P256_SIZE],
 
 /* h6(W, keyID) = AES-CMAC_W(keyID) (Section 2.2.10) */
 int
-smp_h6(const uint8_t w[SMP_KEY_SIZE], uint32_t keyid,
-    uint8_t out[SMP_KEY_SIZE])
+lesm_h6(const uint8_t w[LESM_KEY_SIZE], uint32_t keyid,
+    uint8_t out[LESM_KEY_SIZE])
 {
 	uint8_t m[4];
 
@@ -384,13 +384,13 @@ smp_h6(const uint8_t w[SMP_KEY_SIZE], uint32_t keyid,
 
 /* h7(SALT, W) = AES-CMAC_SALT(W) (Section 2.2.11) */
 int
-smp_h7(const uint8_t salt[SMP_KEY_SIZE], const uint8_t w[SMP_KEY_SIZE],
-    uint8_t out[SMP_KEY_SIZE])
+lesm_h7(const uint8_t salt[LESM_KEY_SIZE], const uint8_t w[LESM_KEY_SIZE],
+    uint8_t out[LESM_KEY_SIZE])
 {
-	uint8_t m[SMP_KEY_SIZE];
+	uint8_t m[LESM_KEY_SIZE];
 	int ret;
 
-	swap_copy(m, w, SMP_KEY_SIZE);
+	swap_copy(m, w, LESM_KEY_SIZE);
 	ret = cmac_le(salt, m, sizeof(m), out);
 	explicit_bzero(m, sizeof(m));
 
@@ -402,15 +402,15 @@ smp_h7(const uint8_t salt[SMP_KEY_SIZE], const uint8_t w[SMP_KEY_SIZE],
  * first (Section 3.5.6); libcrypto takes the SEC 1 uncompressed encoding,
  * 0x04 || X || Y with each coordinate most significant octet first.
  */
-#define	P256_ENCODED_SIZE	(1 + 2 * SMP_P256_SIZE)
+#define	P256_ENCODED_SIZE	(1 + 2 * LESM_P256_SIZE)
 
 static void
-p256_encode(uint8_t enc[P256_ENCODED_SIZE], const uint8_t x[SMP_P256_SIZE],
-    const uint8_t y[SMP_P256_SIZE])
+p256_encode(uint8_t enc[P256_ENCODED_SIZE], const uint8_t x[LESM_P256_SIZE],
+    const uint8_t y[LESM_P256_SIZE])
 {
 	enc[0] = 0x04;
-	swap_copy(&enc[1], x, SMP_P256_SIZE);
-	swap_copy(&enc[1 + SMP_P256_SIZE], y, SMP_P256_SIZE);
+	swap_copy(&enc[1], x, LESM_P256_SIZE);
+	swap_copy(&enc[1 + LESM_P256_SIZE], y, LESM_P256_SIZE);
 }
 
 /*
@@ -418,8 +418,8 @@ p256_encode(uint8_t enc[P256_ENCODED_SIZE], const uint8_t x[SMP_P256_SIZE],
  * private value.
  */
 static EVP_PKEY *
-p256_fromdata(const uint8_t *priv, const uint8_t x[SMP_P256_SIZE],
-    const uint8_t y[SMP_P256_SIZE])
+p256_fromdata(const uint8_t *priv, const uint8_t x[LESM_P256_SIZE],
+    const uint8_t y[LESM_P256_SIZE])
 {
 	uint8_t enc[P256_ENCODED_SIZE];
 	OSSL_PARAM_BLD *bld;
@@ -442,7 +442,7 @@ p256_fromdata(const uint8_t *priv, const uint8_t x[SMP_P256_SIZE],
 		goto out;
 	if (priv != NULL) {
 		if ((bn = BN_secure_new()) == NULL ||
-		    BN_lebin2bn(priv, SMP_P256_SIZE, bn) == NULL ||
+		    BN_lebin2bn(priv, LESM_P256_SIZE, bn) == NULL ||
 		    OSSL_PARAM_BLD_push_BN(bld, OSSL_PKEY_PARAM_PRIV_KEY,
 		    bn) != 1)
 			goto out;
@@ -463,10 +463,10 @@ out:
 }
 
 /* Generate a new key pair (Section 2.3.5.6.1). */
-struct smp_p256 *
-smp_p256_generate(void)
+struct lesm_p256 *
+lesm_p256_generate(void)
 {
-	struct smp_p256 *key;
+	struct lesm_p256 *key;
 
 	if ((key = malloc(sizeof(*key))) == NULL)
 		return (NULL);
@@ -483,11 +483,11 @@ smp_p256_generate(void)
  * Use a known key pair, such as the debug key (Section 2.3.5.6.1) or
  * sample data.  The pair must be consistent.
  */
-struct smp_p256 *
-smp_p256_import(const uint8_t priv[SMP_P256_SIZE],
-    const uint8_t x[SMP_P256_SIZE], const uint8_t y[SMP_P256_SIZE])
+struct lesm_p256 *
+lesm_p256_import(const uint8_t priv[LESM_P256_SIZE],
+    const uint8_t x[LESM_P256_SIZE], const uint8_t y[LESM_P256_SIZE])
 {
-	struct smp_p256 *key;
+	struct lesm_p256 *key;
 	EVP_PKEY_CTX *ctx;
 	int ok;
 
@@ -502,7 +502,7 @@ smp_p256_import(const uint8_t priv[SMP_P256_SIZE],
 		ok = EVP_PKEY_pairwise_check(ctx) == 1;
 	EVP_PKEY_CTX_free(ctx);
 	if (!ok) {
-		smp_p256_free(key);
+		lesm_p256_free(key);
 		return (NULL);
 	}
 
@@ -510,7 +510,7 @@ smp_p256_import(const uint8_t priv[SMP_P256_SIZE],
 }
 
 void
-smp_p256_free(struct smp_p256 *key)
+lesm_p256_free(struct lesm_p256 *key)
 {
 
 	if (key == NULL)
@@ -521,8 +521,8 @@ smp_p256_free(struct smp_p256 *key)
 
 /* The public key, for the Pairing Public Key command. */
 int
-smp_p256_public(const struct smp_p256 *key, uint8_t x[SMP_P256_SIZE],
-    uint8_t y[SMP_P256_SIZE])
+lesm_p256_public(const struct lesm_p256 *key, uint8_t x[LESM_P256_SIZE],
+    uint8_t y[LESM_P256_SIZE])
 {
 	uint8_t enc[P256_ENCODED_SIZE];
 	size_t len;
@@ -531,8 +531,8 @@ smp_p256_public(const struct smp_p256 *key, uint8_t x[SMP_P256_SIZE],
 	    enc, sizeof(enc), &len) != 1 || len != sizeof(enc) ||
 	    enc[0] != 0x04)
 		return (-1);
-	swap_copy(x, &enc[1], SMP_P256_SIZE);
-	swap_copy(y, &enc[1 + SMP_P256_SIZE], SMP_P256_SIZE);
+	swap_copy(x, &enc[1], LESM_P256_SIZE);
+	swap_copy(y, &enc[1 + LESM_P256_SIZE], LESM_P256_SIZE);
 
 	return (0);
 }
@@ -546,10 +546,10 @@ smp_p256_public(const struct smp_p256 *key, uint8_t x[SMP_P256_SIZE],
  * satisfy the curve equation.
  */
 int
-smp_p256_dhkey(const struct smp_p256 *key, const uint8_t px[SMP_P256_SIZE],
-    const uint8_t py[SMP_P256_SIZE], uint8_t dhkey[SMP_P256_SIZE])
+lesm_p256_dhkey(const struct lesm_p256 *key, const uint8_t px[LESM_P256_SIZE],
+    const uint8_t py[LESM_P256_SIZE], uint8_t dhkey[LESM_P256_SIZE])
 {
-	uint8_t secret[SMP_P256_SIZE];
+	uint8_t secret[LESM_P256_SIZE];
 	EVP_PKEY_CTX *ctx;
 	EVP_PKEY *peer;
 	size_t len;
@@ -571,7 +571,7 @@ smp_p256_dhkey(const struct smp_p256 *key, const uint8_t px[SMP_P256_SIZE],
 	    EVP_PKEY_derive(ctx, secret, &len) != 1 ||
 	    len != sizeof(secret))
 		goto out;
-	swap_copy(dhkey, secret, SMP_P256_SIZE);
+	swap_copy(dhkey, secret, LESM_P256_SIZE);
 	ret = 0;
 out:
 	explicit_bzero(secret, sizeof(secret));
