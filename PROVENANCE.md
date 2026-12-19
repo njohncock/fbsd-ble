@@ -1298,5 +1298,10 @@ S2, `sys/netgraph/bluetooth`, read before changing them:
   within seconds. A device wanting latency, to save power, asks for it.
 - Not done: answering the Link Layer procedure (unmasking bit 5 and
   replying to the event), and recording LE Connection Update Complete.
-- Built, not installed: to be tested at a reboot, if K44's close
-  reasons point at the connection parameters.
+- Built 2026-12-20; installed (2d5c2e0) and live after a reboot at
+  01:19. `hcsecd` re-armed auto-connect at 01:19:43; the mouse
+  reconnected and `bthidd` logged "HID over GATT ready" at 01:20:54;
+  `hccontrol read_connection_list` showed the LE link open, Central,
+  encrypted. The user reports the pointer feels good. No parameter
+  request from the mouse was logged (INFO debug level is not on), so
+  this confirms the new defaults work, not the request path.

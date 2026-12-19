@@ -154,11 +154,12 @@ Sleep works on hardware (2026-12-20): the mouse's own idle sleep (a
 click reconnects it in about 1 s) and the laptop suspending to S3 and
 resuming (`ubt0` re-attached, auto-connect re-armed, mouse back 10 s
 after resume, nothing restarted).
+D28's LE connection defaults (7.5-15 ms interval, 2 s supervision
+timeout) ran on hardware after a reboot on 2026-12-20: the mouse
+reconnected and the pointer feels good. Applying a device's own
+parameter requests is untested: none was logged.
 
 Next:
-
-- Install and test D28 (LE parameter updates; kernel modules, so a
-  reboot). Built 2026-12-20.
 
 - Reconnect paired devices automatically when they advertise, and survive
   the device or the laptop sleeping.
