@@ -788,3 +788,63 @@ the stock one:
   0x0019, the Report with ID 1, the mouse report; none on the Boot Mouse
   Input Report, as expected with Protocol Mode 01 (Report Protocol).
 - Battery Level still answered Attribute Not Found (K32).
+
+### K34. HOGP and HIDS facts used by `bthidd/hogp.c` (2026-12-19)
+
+From S5 (HOGP v1.2) and S5a (HIDS v1.1):
+
+- HOGP §4, Table 4.1: a Report Host discovers the HID, Device
+  Information and Battery services (§4.5.1-4.5.3) and their
+  characteristics (§4.6), reads the Report Map's descriptors (§4.7),
+  enables notifications on every Report whose Report Reference says
+  Input (§4.8), reads HID Information, ignores Boot report
+  notifications (§4.12, §4.14), and reads PnP ID on connection, which
+  it may cache (§4.16). Protocol Mode is optional for it (§4.11).
+  §4.6.1.1-2: it discovers each Report's CCC and Report Reference
+  descriptors, and the Report Map's External Report References.
+- HOGP §4.8.1, translation layer: the Report ID is put in front of data
+  from the device before a USB HID class driver sees it, and removed
+  from data going to the device.
+- HOGP §4.4: a host supporting an ATT_MTU larger than the default shall
+  exchange the MTU before service discovery.
+- HIDS Table 2.7: Report Reference is Report ID, then Report Type (1
+  Input, 2 Output, 3 Feature; 0 prohibited); the ID is nonzero when a
+  type has more than one Report. HIDS §2.5.1 and Table 2.5: Input
+  Reports have a CCC descriptor, Output and Feature Reports none; Write
+  Without Response to an Output Report is Data Output. HIDS §2.4.1.1:
+  Protocol Mode 0 Boot, 1 Report, the default after every connection.
+  HIDS Table 2.16: HID Information is bcdHID (2), bCountryCode (1),
+  Flags (bit 0 RemoteWake, bit 1 NormallyConnectable).
+
+### D20. HOGP in `bthidd/hogp.c`, on the GATT client (2026-12-19)
+
+Built like `gatt.c`: no I/O, tested offline. `hogp_start()` runs the
+Report Host's setup in phases (services; characteristics; descriptors;
+reads; notifications), each starting its procedures together and
+moving on when the last one ends. After it, a notification of an Input
+Report becomes `0xa1`, Report ID (if not 0), data, and
+`hogp_output()` takes `0xa2`, Report ID, data, which are the packets
+`bthidd`'s classic code already reads and writes (D6). Choices:
+
+- The default ATT_MTU is kept, so §4.4's exchange is not needed. The
+  mouse's reports fit in 20 octets, and a larger MTU depends on the
+  kernel's L2CAP buffers, not yet checked.
+- Only the first HID Service is used; the number found is reported.
+- A Report without a readable, valid Report Reference is left out
+  rather than failing the setup; setup fails if no Input Report is
+  left, or if enabling notifications fails.
+- External Report References are read but not followed: reports
+  described in other services (a Battery Level in the Report Map) are
+  not routed.
+- Service Changed indications are not enabled: discovery runs on every
+  connection, so there is no cache for them to clear. Caching (D10) is
+  left for M5.
+
+Tests: `bthidd/tests/hogp_test.c`, 11 cases on a simulated device laid
+out like the mouse (K32, K33), in `tests/simdev.c`, now shared with
+`gatt_test.c`. 29 tests in all pass, valgrind clean. They found two
+bugs before the first commit: characteristic discovery handed its
+per-service record to a callback expecting the HOGP object (memory
+corruption), and a procedure gatt.c completes before returning could
+end a phase early; both fixed. A planted bug removing the Report ID was
+caught.
