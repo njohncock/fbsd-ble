@@ -1302,6 +1302,15 @@ S2, `sys/netgraph/bluetooth`, read before changing them:
   01:19. `hcsecd` re-armed auto-connect at 01:19:43; the mouse
   reconnected and `bthidd` logged "HID over GATT ready" at 01:20:54;
   `hccontrol read_connection_list` showed the LE link open, Central,
-  encrypted. The user reports the pointer feels good. No parameter
-  request from the mouse was logged (INFO debug level is not on), so
-  this confirms the new defaults work, not the request path.
+  encrypted. The user reports the pointer feels good.
+- **The request path, 01:27:** with the L2CAP node at debug level 4
+  (`l2control write_debug_level 4`; it also logs every ACL packet, so
+  only briefly), the mouse was switched off and on. The link closed by
+  supervision timeout at 01:27:42 (2 s, D28's default), the mouse was
+  reconnected by auto-connect at 01:27:45 without a click, and at once
+  sent L2CAP_CONNECTION_PARAMETER_UPDATE_REQ: interval 7-7 (8.75 ms),
+  latency 32, timeout 300 (3 s). `ng_l2cap_process_cmd_urq` logged it
+  "accepted"; `bthidd` was ready at 01:27:46. The link stayed open and
+  the user reports the pointer feels the same. Whether the controller
+  applied the parameters is not seen: LE Connection Update Complete is
+  still not recorded.

@@ -156,8 +156,9 @@ resuming (`ubt0` re-attached, auto-connect re-armed, mouse back 10 s
 after resume, nothing restarted).
 D28's LE connection defaults (7.5-15 ms interval, 2 s supervision
 timeout) ran on hardware after a reboot on 2026-12-20: the mouse
-reconnected and the pointer feels good. Applying a device's own
-parameter requests is untested: none was logged.
+reconnected and the pointer feels good. The mouse's own parameter
+request (8.75 ms, latency 32, 3 s timeout) arrived on reconnect and was
+accepted, with no change in feel.
 
 Next:
 
