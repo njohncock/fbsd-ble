@@ -582,6 +582,8 @@ static int le_connection_complete(ng_hci_unit_p unit, struct mbuf *event)
 
 	con->con_handle = NG_HCI_CON_HANDLE(le16toh(ep->handle));
 	con->encryption_mode = NG_HCI_ENCRYPTION_MODE_NONE;
+	/* Central or Peripheral (Vol 4 Part E, 7.7.65.1), for GET_CON_LIST */
+	con->role = ep->role;
 
 	ng_hci_lp_con_cfm(con, ep->status);
 
