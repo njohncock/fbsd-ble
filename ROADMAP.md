@@ -82,9 +82,14 @@ again (K29).
 The bonded mouse keeps its address across sleep and channel switches
 (K30), so it needs no IRK.
 
-Still to do: fixing the stuck pending connection (K8) that a missed
-connection attempt leaves behind; address resolution for devices that
-use resolvable private addresses (D12), with a device that does.
+The stuck pending connection a missed connection attempt leaves behind
+(K8) is fixed in the kernel (D23); `bthidd` still cancels it on a stock
+kernel (D21).
+
+Still to do: address resolution for devices that use resolvable private
+addresses (D12), with a device that does; `hcsecd` encrypting LE links
+that were already open when it started (K42: until then `bthidd` drops
+such a link after 30 s, D24).
 
 - Pairing over the SMP channel: LE legacy pairing and LE Secure
   Connections, Just Works and Passkey Entry, with the host as DisplayOnly
@@ -131,10 +136,22 @@ K33); Protocol Mode is left at its default (Report mode).
 
 ## M5. Reconnection and daily use
 
-**Started 2026-12-19:** installed on the test machine with
+**In progress.** Installed on the test machine with
 `tools/local-install.sh` (K38); the mouse works through the stock rc
 scripts. Accept-list reconnection (D11, D23) with the kernel fixes K8,
-K9 and K19 is written and builds; not yet tested on hardware.
+K9 and K19 ran on hardware on 2026-12-19, booted once from a copy of the
+kernel (`/boot/kernel.fbsd-ble`, by `nextboot`): after K41's `hcsecd`
+fix the mouse came back by itself after being switched off and on.
+`bthidd` gives up on a link left unencrypted (D24).
+
+Next:
+
+- Install the kernel modules properly, so auto-connect survives a
+  reboot; the `nextboot` copy is one boot only and does not follow
+  kernel updates.
+- Test sleep: the mouse sleeping and waking, and the laptop suspending
+  and resuming, with auto-connect on.
+- `hcsecd` encrypting links that opened before it started (see M2).
 
 - Reconnect paired devices automatically when they advertise, and survive
   the device or the laptop sleeping.
