@@ -805,8 +805,8 @@ From S5 (HOGP v1.2) and S5a (HIDS v1.1):
 - HOGP §4.8.1, translation layer: the Report ID is put in front of data
   from the device before a USB HID class driver sees it, and removed
   from data going to the device.
-- HOGP §4.4: a host supporting an ATT_MTU larger than the default shall
-  exchange the MTU before service discovery.
+- HOGP §4.5: a Report Host supporting an ATT_MTU larger than the
+  default shall exchange the MTU before service discovery.
 - HIDS Table 2.7: Report Reference is Report ID, then Report Type (1
   Input, 2 Output, 3 Feature; 0 prohibited); the ID is nonzero when a
   type has more than one Report. HIDS §2.5.1 and Table 2.5: Input
