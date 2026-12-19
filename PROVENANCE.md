@@ -955,3 +955,13 @@ Users should not need the development tools (`gattprobe`, `lecancel`,
 - Documented in `bthidcontrol(8)`, `bthidd(8)` (a Low Energy section and
   a four-step EXAMPLES walkthrough), `bluetooth.device.conf(5)`, the
   sample `bthidd.conf` and README.md.
+
+### K37. `bthidcontrol query` against the test mouse (2026-12-19)
+
+New `hcsecd` in the foreground (D16), then the new `bthidcontrol -a
+13:08:ac:00:02:4c query` as the user: it found the mouse advertising
+("KM BT5.0", public), connected, `hcsecd` encrypted the link with the
+stored key, and the query printed an entry in about 3 s. The entry is
+identical to the one written by hand for K35, every field and all 189
+Report Map octets. The `rc.d/bluetooth` change (D22) is not yet tested:
+running it resets the controller.

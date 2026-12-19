@@ -116,8 +116,8 @@ reads, notifications enabled, mouse reports received (K32, K33).
 the pointer through `bthidd -u`. Done: HID Service setup, Report
 References, notifications, Input Reports to `hid_interrupt()`, LED output
 through `hogp_output()` (offline tests only; the mouse has no LEDs).
-Not done: the Report Map is copied into `bthidd.conf` by hand (no
-`bthidcontrol` GATT query yet); Battery level (the mouse refuses the read,
+`bthidcontrol scan` and `query` set up LE devices without development
+tools (D22, K37). Not done: Battery level (the mouse refuses the read,
 K33); Protocol Mode is left at its default (Report mode).
 
 - For an LE device: find the HID Service, read its Report Map (the HID
