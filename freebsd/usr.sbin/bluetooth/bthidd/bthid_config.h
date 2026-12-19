@@ -56,7 +56,9 @@ struct hid_device
 	unsigned		has_wheel            : 1;
 	unsigned		has_hwheel           : 1;
 	unsigned		has_cons             : 1;
-	unsigned		reserved             : 7;
+	unsigned		le                   : 1; /* transport le */
+	unsigned		random_address       : 1; /* address_type */
+	unsigned		reserved             : 5;
 	report_desc_t		desc;		/* HID report descriptor */
 	LIST_ENTRY(hid_device)	next;		/* link to the next */
 };

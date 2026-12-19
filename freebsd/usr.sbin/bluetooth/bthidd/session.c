@@ -74,6 +74,10 @@ session_open(bthid_server_p srv, hid_device_p const d)
 	s->ukbd = -1;
 	s->umouse = -1;
 	s->obutt = 0;
+	s->le = 0;
+	s->le_error = 0;
+	s->gatt = NULL;
+	s->hogp = NULL;
 
 	s->keys1 = bit_alloc(kbd_maxkey());
 	if (s->keys1 == NULL) {
@@ -122,9 +126,11 @@ session_run(bthid_session_p s)
 	/* Pass device for probing */
 	hid_initialise(s);
 
-	/* Take local bdaddr */
+	/* Take local bdaddr (an LE session has only its ATT channel) */
 	len = sizeof(local);
-	getsockname(s->ctrl, (struct sockaddr *) &local, &len);
+	memset(&local, 0, sizeof(local));
+	getsockname(s->ctrl != -1 ? s->ctrl : s->intr,
+	    (struct sockaddr *) &local, &len);
 
 	if (d->mouse && s->srv->uinput) {
 		s->umouse = uinput_open_mouse(d, &local.l2cap_bdaddr);
@@ -201,6 +207,9 @@ session_close(bthid_session_p s)
 	assert(s->srv != NULL);
 
 	LIST_REMOVE(s, next);
+
+	if (s->le)
+		le_free(s);
 
 	if (s->intr != -1) {
 		FD_CLR(s->intr, &s->srv->rfdset);

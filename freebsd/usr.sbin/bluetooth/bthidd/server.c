@@ -216,6 +216,8 @@ server_do(bthid_server_p srv)
 		}
 	}
 
+	le_timers(srv);
+
 	return (0);
 }
 
@@ -314,6 +316,9 @@ server_process(bthid_server_p srv, int32_t fd)
 
 	if (fd == s->ctrl) {
 		cb = hid_control;
+		to_read = sizeof(data.b);
+	} else if (fd == s->intr && s->le) {
+		cb = le_input; /* closes the session itself on failure */
 		to_read = sizeof(data.b);
 	} else if (fd == s->intr) {
 		cb = hid_interrupt;

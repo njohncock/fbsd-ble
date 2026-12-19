@@ -77,7 +77,12 @@ client_rescan(bthid_server_p srv)
 	if ((s = session_by_bdaddr(srv, &d->bdaddr)) != NULL)
 		return (0); /* session already active */
 
-	if (!d->new_device) {
+	/*
+	 * An LE device cannot connect to us: as Central we always initiate,
+	 * and a connect left pending reaches the device when it next
+	 * advertises (D21).
+	 */
+	if (!d->new_device && !d->le) {
 		if (d->reconnect_initiate)
 			return (0); /* device will initiate reconnect */
 	}
@@ -90,6 +95,26 @@ client_rescan(bthid_server_p srv)
 		syslog(LOG_CRIT, "Could not create outbound session for %s",
 			bt_ntoa(&d->bdaddr, NULL));
 		return (-1);
+	}
+
+	if (d->le) {
+		if (le_connect(s, d) < 0) {
+			syslog(LOG_ERR, "Could not open ATT channel to %s. " \
+				"%s (%d)", bt_ntoa(&s->bdaddr, NULL),
+				strerror(errno), errno);
+			session_close(s);
+			return (-1);
+		}
+
+		s->state = W4INTR;
+
+		FD_SET(s->intr, &srv->wfdset);
+		if (s->intr > srv->maxfd)
+			srv->maxfd = s->intr;
+
+		connect_in_progress = 1;
+
+		return (0);
 	}
 
 	/* Open control channel */
@@ -147,8 +172,33 @@ client_connect(bthid_server_p srv, int32_t fd)
 	if (error != 0) {
 		syslog(LOG_ERR, "Could not connect to %s. %s (%d)",
 			bt_ntoa(&s->bdaddr, NULL), strerror(error), error);
+		if (s->le)
+			le_cancel_connect();
 		session_close(s);
 		connect_in_progress = 0;
+
+		return (0);
+	}
+
+	if (s->le) {
+		/* The ATT channel is open, and the link encrypted */
+		assert(s->state == W4INTR && s->intr == fd);
+
+		s->state = OPEN;
+		connect_in_progress = 0;
+
+		if (d->new_device) {
+			d->new_device = 0; /* reset new device flag */
+			write_hids_file();
+		}
+
+		FD_CLR(fd, &srv->wfdset);
+		FD_SET(fd, &srv->rfdset);
+
+		if (session_run(s) < 0 || le_connected(s) < 0) {
+			session_close(s);
+			return (-1);
+		}
 
 		return (0);
 	}

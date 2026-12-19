@@ -97,6 +97,7 @@ static	LIST_HEAD(, hid_device)	 hid_devices;
 %token T_DEVICE T_BDADDR T_VENDOR_ID T_PRODUCT_ID T_VERSION T_CONTROL_PSM
 %token T_INTERRUPT_PSM T_RECONNECT_INITIATE T_BATTERY_POWER
 %token T_NORMALLY_CONNECTABLE T_HID_DESCRIPTOR
+%token T_TRANSPORT T_BREDR T_LE T_ADDRESS_TYPE T_PUBLIC T_RANDOM
 %token T_TRUE T_FALSE T_ERROR
 
 %%
@@ -142,6 +143,8 @@ option:		bdaddr
 		| battery_power
 		| normally_connectable
 		| hid_descriptor
+		| transport
+		| address_type
 		| parser_error
 		;
 
@@ -226,6 +229,27 @@ normally_connectable: T_NORMALLY_CONNECTABLE T_TRUE
 		| T_NORMALLY_CONNECTABLE T_FALSE
 			{
 			hid_device->normally_connectable = 0;
+			}
+		;
+
+/* Design D6: an LE device is reached over ATT, not the HID PSMs */
+transport:	T_TRANSPORT T_BREDR
+			{
+			hid_device->le = 0;
+			}
+		| T_TRANSPORT T_LE
+			{
+			hid_device->le = 1;
+			}
+		;
+
+address_type:	T_ADDRESS_TYPE T_PUBLIC
+			{
+			hid_device->random_address = 0;
+			}
+		| T_ADDRESS_TYPE T_RANDOM
+			{
+			hid_device->random_address = 1;
 			}
 		;
 
@@ -358,17 +382,25 @@ print_hid_device(hid_device_p d, FILE *f)
 "	name			\"%s\";\n"	\
 "	vendor_id		0x%04x;\n"	\
 "	product_id		0x%04x;\n"	\
-"	version			0x%04x;\n"	\
+"	version			0x%04x;\n",
+		bt_ntoa(&d->bdaddr, NULL),
+		(d->name != NULL)? d->name : NAMELESS_DEVICE,
+		d->vendor_id, d->product_id, d->version);
+	if (d->le)
+		fprintf(f,
+"	transport		le;\n"		\
+"	address_type		%s;\n",
+			d->random_address? "random" : "public");
+	else
+		fprintf(f,
 "	control_psm		0x%x;\n"	\
-"	interrupt_psm		0x%x;\n"	\
+"	interrupt_psm		0x%x;\n",
+			d->control_psm, d->interrupt_psm);
+	fprintf(f,
 "	reconnect_initiate	%s;\n"		\
 "	battery_power		%s;\n"		\
 "	normally_connectable	%s;\n"		\
 "	hid_descriptor		{",
-		bt_ntoa(&d->bdaddr, NULL),
-		(d->name != NULL)? d->name : NAMELESS_DEVICE,
-		d->vendor_id, d->product_id, d->version,
-		d->control_psm, d->interrupt_psm,
                 d->reconnect_initiate? "true" : "false",
                 d->battery_power? "true" : "false",
                 d->normally_connectable? "true" : "false");
@@ -400,12 +432,12 @@ check_hid_device(hid_device_p d)
 		return (0);
 	}
 
-	if (d->control_psm == 0) {
+	if (!d->le && d->control_psm == 0) {
 		SYSLOG(LOGERR, "Ignoring entry with invalid control PSM" EOL);
 		return (0);
 	}
 
-	if (d->interrupt_psm == 0) {
+	if (!d->le && d->interrupt_psm == 0) {
 		SYSLOG(LOGERR, "Ignoring entry with invalid interrupt PSM" EOL);
 		return (0);
 	}

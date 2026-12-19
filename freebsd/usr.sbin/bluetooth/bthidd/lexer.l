@@ -65,6 +65,12 @@ reconnect_initiate_word		reconnect_initiate
 battery_power_word		battery_power
 normally_connectable_word	normally_connectable
 hid_descriptor_word		hid_descriptor
+transport_word			transport
+bredr_word			bredr
+le_word				le
+address_type_word		address_type
+public_word			public
+random_word			random
 true_word			true
 false_word			false
 
@@ -96,6 +102,12 @@ string				\".+\"
 {battery_power_word}		return (T_BATTERY_POWER);
 {normally_connectable_word}	return (T_NORMALLY_CONNECTABLE);
 {hid_descriptor_word}		return (T_HID_DESCRIPTOR);
+{transport_word}		return (T_TRANSPORT);
+{bredr_word}			return (T_BREDR);
+{le_word}			return (T_LE);
+{address_type_word}		return (T_ADDRESS_TYPE);
+{public_word}			return (T_PUBLIC);
+{random_word}			return (T_RANDOM);
 {true_word}			return (T_TRUE);
 {false_word}			return (T_FALSE);
 

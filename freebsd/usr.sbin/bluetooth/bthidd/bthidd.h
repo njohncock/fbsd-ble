@@ -39,6 +39,8 @@
 #define BTHIDD_PIDFILE	"/var/run/" BTHIDD_IDENT ".pid"
 
 struct bthid_session;
+struct gatt_client;
+struct hogp;
 
 struct bthid_server
 {
@@ -75,6 +77,10 @@ struct bthid_session
 #define	OPEN	3
 	bitstr_t			*keys1;	/* keys map (new) */
 	bitstr_t			*keys2;	/* keys map (old) */
+	int32_t				 le;	/* LE: intr is ATT */
+	int32_t				 le_error; /* LE: close it */
+	struct gatt_client		*gatt;	/* LE: GATT client */
+	struct hogp			*hogp;	/* LE: HID over GATT */
 	LIST_ENTRY(bthid_session)	 next;	/* link to next */
 };
 
@@ -97,6 +103,15 @@ void		session_close    (bthid_session_p s);
 void		hid_initialise	 (bthid_session_p s);
 int32_t		hid_control      (bthid_session_p s, uint8_t *data, int32_t len);
 int32_t		hid_interrupt    (bthid_session_p s, uint8_t *data, int32_t len);
+
+int32_t		le_connect       (bthid_session_p s, hid_device_p const d);
+int32_t		le_connected     (bthid_session_p s);
+int32_t		le_input         (bthid_session_p s, uint8_t *data, int32_t len);
+int32_t		le_output        (bthid_session_p s, const uint8_t *data,
+				  size_t len);
+void		le_timers        (bthid_server_p srv);
+void		le_cancel_connect(void);
+void		le_free          (bthid_session_p s);
 
 #endif /* ndef _BTHIDD_H_ */
 
