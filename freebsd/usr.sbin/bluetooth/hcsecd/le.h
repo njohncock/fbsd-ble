@@ -74,6 +74,7 @@ int		 le_accept_due(void);
 
 /* LE connections (le.c) */
 void		 le_init(int hci_sock);
+void		 le_open_links(void);
 void		 le_hci_event(struct sockaddr_hci *addr, const uint8_t *pkt,
 		    size_t len);
 int		 le_nfds(void);

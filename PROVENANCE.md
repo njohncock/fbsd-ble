@@ -1155,3 +1155,42 @@ S2, `sys/netgraph/bluetooth`, read before changing them:
   does `ng_ubt`'s patch.
 - The modules built this way were byte-identical to the ones booted for
   the K41 test.
+
+### K43. The kernel never records an LE link's role (2026-12-19)
+
+- `le_connection_complete()` in `ng_hci_evnt.c` copied the handle and
+  set the encryption mode, but not `con->role`. A descriptor is
+  allocated zeroed (`ng_hci_new_con`, `M_ZERO`), so
+  `NGM_HCI_NODE_GET_CON_LIST` reported every LE link as master (Central).
+- **Role** in HCI_LE_Connection_Complete (Core v7.0, Vol 4, Part E,
+  §7.7.65.1): 1 octet, 0x00 "Connection is Central", 0x01 "Connection is
+  Peripheral", after Status and Connection_Handle. These are the values
+  of `NG_HCI_ROLE_MASTER` and `NG_HCI_ROLE_SLAVE`. Fixed: the node sets
+  `con->role = ep->role`.
+- `encryption_mode` is kept up to date for LE links too: set to none on
+  Connection Complete and changed by `encryption_change()` (its only
+  exclusion is SCO).
+
+### D26. `hcsecd` secures LE links that opened without it (2026-12-19)
+
+- The cause of K42: a link that opened while `hcsecd` was not running
+  produced a Connection Complete that it never saw, so nothing encrypted
+  it. Now, at start and after SIGHUP, `le_open_links()` reads each
+  node's connection list (`SIOC_HCI_RAW_NODE_GET_CON_LIST`, on
+  `bt_devenum`'s socket, where ioctls work: K41) and takes every open LE
+  link on which we are Central and that it does not track yet. If the
+  link is not encrypted and the device has an entry in `hcsecd.conf`, it
+  is secured as a new connection is: encrypted with the stored key, or
+  paired. After SIGHUP this also covers a link `hcsecd` was tracking but
+  left alone because its device had no entry before the reload.
+- The peer's address type comes from the link type
+  (`NG_HCI_LINK_LE_RANDOM` or `_PUBLIC`), the local address from
+  `bt_devenum`'s device info.
+- A link found in the list whose Connection Complete event is still
+  queued on the raw socket is marked `listed`; when the event arrives
+  for the same handle and peer it is taken as the same connection, not
+  a new one, so encryption is not started twice.
+- On a kernel without K43 the role reads Central for every LE link. For
+  a Peripheral link the controller would refuse LE_Enable_Encryption,
+  which is only logged; this host does not advertise, so it has none.
+- `bthidd`'s 30 s limit (D24) stays, for links `hcsecd` cannot secure.

@@ -37,12 +37,15 @@
  *  - else does nothing, and refuses the device's Security Request.
  *
  * The default entry (00:00:00:00:00:00) does not apply to LE devices
- * (D17).  Section numbers below are those of Bluetooth Core v7.0, Vol 3,
+ * (D17).  Links that were already open when hcsecd started, or that it
+ * left alone before a reload, are found in each node's connection list
+ * and handled the same way (le_open_links(), K43).  Section numbers below are those of Bluetooth Core v7.0, Vol 3,
  * Part H, unless another part is named.
  */
 
 #include <sys/param.h>
 #include <sys/endian.h>
+#include <sys/ioctl.h>
 #include <sys/queue.h>
 #include <sys/socket.h>
 #define L2CAP_SOCKET_CHECKED
@@ -71,6 +74,7 @@ struct le_conn {
 	int			pair_pending;	/* pair once it is */
 	int			enc_pending;	/* LE_Enable_Encryption sent */
 	int			encrypted;
+	int			listed;		/* found in the con list */
 	struct btsm_conn	*sm;
 	LIST_ENTRY(le_conn)	next;
 };
@@ -295,14 +299,80 @@ fail:
 	return (-1);
 }
 
+/*
+ * Start tracking an LE connection on which we are Central, and open its
+ * SMP channel.  local is the node's address, or NULL to look it up.
+ */
+static struct le_conn *
+conn_new(const struct sockaddr_hci *addr, uint16_t handle,
+    uint8_t peer_type, const bdaddr_t *peer, const bdaddr_t *local)
+{
+	struct bt_devinfo di;
+	struct le_conn *c;
+
+	if ((c = conn_find(addr->hci_node, handle)) != NULL)
+		conn_free(c);		/* a stale one */
+	if ((c = calloc(1, sizeof(*c))) == NULL) {
+		syslog(LOG_ERR, "Could not allocate LE connection");
+		return (NULL);
+	}
+	c->addr = *addr;
+	c->handle = handle;
+	c->peer_type = peer_type & 1;
+	bdaddr_copy(&c->peer, peer);
+	c->sock = -1;
+
+	if (local == NULL) {
+		memset(&di, 0, sizeof(di));
+		strlcpy(di.devname, addr->hci_node, sizeof(di.devname));
+		if (bt_devinfo(&di) < 0) {
+			syslog(LOG_ERR, "Could not get the address of '%s'. " \
+			    "%s (%d)", addr->hci_node, strerror(errno), errno);
+			free(c);
+			return (NULL);
+		}
+		local = &di.bdaddr;
+	}
+	bdaddr_copy(&c->local, local);
+
+	/* The kernel connects from the public address (own type 0). */
+	if ((c->sm = btsm_conn_new(&le_btsm_ops, c, 0, c->local.b,
+	    c->peer_type, c->peer.b)) == NULL) {
+		syslog(LOG_ERR, "Could not allocate SMP state");
+		free(c);
+		return (NULL);
+	}
+	LIST_INSERT_HEAD(&le_conns, c, next);
+	open_smp_socket(c);
+
+	return (c);
+}
+
+/*
+ * Encrypt the link with the device's stored key, or pair with it, if it
+ * has an entry in the configuration (D17).
+ */
+static void
+conn_secure(struct le_conn *c)
+{
+	struct le_key *k;
+
+	if (get_key(&c->peer, 1) == NULL)
+		return;			/* not ours to pair (D17) */
+	if ((k = le_key_get(&c->peer, c->peer_type)) != NULL &&
+	    k->keys.have_ltk)
+		encrypt_with_stored_key(c, k);
+	else
+		start_pairing(c, 0);
+}
+
 /* LE Connection Complete (Vol 4, Part E, Section 7.7.65.1) */
 static void
 le_connection_complete(struct sockaddr_hci *addr, const uint8_t *p,
     size_t len)
 {
-	struct bt_devinfo di;
 	struct le_conn *c;
-	struct le_key *k;
+	bdaddr_t peer;
 	uint16_t handle;
 
 	/* Status, Handle, Role, Peer_Address_Type, Peer_Address */
@@ -311,50 +381,103 @@ le_connection_complete(struct sockaddr_hci *addr, const uint8_t *p,
 	handle = le16dec(&p[1]) & 0x0fff;
 	if (p[3] != NG_HCI_ROLE_MASTER)
 		return;			/* we only act as Central */
+	memcpy(&peer, &p[5], sizeof(peer));
 
-	if ((c = conn_find(addr->hci_node, handle)) != NULL)
-		conn_free(c);		/* a stale one */
-	if ((c = calloc(1, sizeof(*c))) == NULL) {
-		syslog(LOG_ERR, "Could not allocate LE connection");
+	/*
+	 * le_open_links() may have found this connection in the node's list
+	 * before its event reached us: it is the same one, already handled.
+	 */
+	if ((c = conn_find(addr->hci_node, handle)) != NULL && c->listed &&
+	    bdaddr_same(&c->peer, &peer) && c->peer_type == (p[4] & 1)) {
+		c->listed = 0;
 		return;
 	}
-	c->addr = *addr;
-	c->handle = handle;
-	c->peer_type = p[4] & 1;
-	memcpy(&c->peer, &p[5], sizeof(c->peer));
-	c->sock = -1;
 
-	memset(&di, 0, sizeof(di));
-	strlcpy(di.devname, addr->hci_node, sizeof(di.devname));
-	if (bt_devinfo(&di) < 0) {
-		syslog(LOG_ERR, "Could not get the address of '%s'. %s (%d)",
-		    addr->hci_node, strerror(errno), errno);
-		free(c);
+	if ((c = conn_new(addr, handle, p[4], &peer, NULL)) == NULL)
 		return;
-	}
-	bdaddr_copy(&c->local, &di.bdaddr);
-
-	/* The kernel connects from the public address (own type 0). */
-	if ((c->sm = btsm_conn_new(&le_btsm_ops, c, 0, c->local.b,
-	    c->peer_type, c->peer.b)) == NULL) {
-		syslog(LOG_ERR, "Could not allocate SMP state");
-		free(c);
-		return;
-	}
-	LIST_INSERT_HEAD(&le_conns, c, next);
-
 	syslog(LOG_DEBUG, "LE connection to %s (%s), handle %d, on '%s'",
 	    bt_ntoa(&c->peer, NULL), c->peer_type ? "random" : "public",
 	    handle, addr->hci_node);
+	conn_secure(c);
+}
 
-	open_smp_socket(c);
-	if (get_key(&c->peer, 1) == NULL)
-		return;			/* not ours to pair (D17) */
-	if ((k = le_key_get(&c->peer, c->peer_type)) != NULL &&
-	    k->keys.have_ltk)
-		encrypt_with_stored_key(c, k);
-	else
-		start_pairing(c, 0);
+/*
+ * The LE links open on one node (NGM_HCI_NODE_GET_CON_LIST).  A link we
+ * do not know yet opened before hcsecd started, or while it was not
+ * reading events; one we know but left alone may belong to a device that
+ * a reload has just added to the configuration.  Either way, if we are
+ * Central and it is not encrypted, secure it now: until then nothing
+ * else will, and bthidd waits for encryption (K42).  The connection
+ * list's role is reliable only with K43's kernel fix; an older kernel
+ * reports every LE link as Central, and for a Peripheral link the
+ * controller refuses LE_Enable_Encryption, which is only logged.
+ */
+#define	LE_OPEN_MAX	32
+static int
+open_links_node(int s, struct bt_devinfo const *di, void *arg __unused)
+{
+	struct ng_btsocket_hci_raw_con_list r;
+	ng_hci_node_con_ep list[LE_OPEN_MAX], *e;
+	struct sockaddr_hci addr;
+	struct le_conn *c;
+	uint32_t i;
+
+	memset(&r, 0, sizeof(r));
+	r.num_connections = nitems(list);
+	r.connections = list;
+	if (ioctl(s, SIOC_HCI_RAW_NODE_GET_CON_LIST, &r, sizeof(r)) < 0) {
+		syslog(LOG_ERR, "Could not get the connection list of '%s'. " \
+		    "%s (%d)", di->devname, strerror(errno), errno);
+		return (0);
+	}
+
+	memset(&addr, 0, sizeof(addr));
+	addr.hci_len = sizeof(addr);
+	addr.hci_family = AF_BLUETOOTH;
+	strlcpy(addr.hci_node, di->devname, sizeof(addr.hci_node));
+
+	for (i = 0; i < r.num_connections && i < nitems(list); i++) {
+		e = &list[i];
+		if ((e->link_type != NG_HCI_LINK_LE_PUBLIC &&
+		    e->link_type != NG_HCI_LINK_LE_RANDOM) ||
+		    e->state != NG_HCI_CON_OPEN ||
+		    e->role != NG_HCI_ROLE_MASTER)
+			continue;
+
+		c = conn_find(di->devname, e->con_handle);
+		if (c == NULL || !bdaddr_same(&c->peer, &e->bdaddr)) {
+			c = conn_new(&addr, e->con_handle,
+			    e->link_type == NG_HCI_LINK_LE_RANDOM,
+			    &e->bdaddr, &di->bdaddr);
+			if (c == NULL)
+				continue;
+			c->listed = 1;
+			c->encrypted = e->encryption_mode !=
+			    NG_HCI_ENCRYPTION_MODE_NONE;
+			syslog(LOG_DEBUG, "LE connection to %s (%s), handle " \
+			    "%d, on '%s', was already open%s",
+			    bt_ntoa(&c->peer, NULL),
+			    c->peer_type ? "random" : "public", c->handle,
+			    di->devname, c->encrypted ? " and encrypted" : "");
+		}
+		if (c->encrypted || c->enc_pending || c->pair_pending ||
+		    btsm_busy(c->sm) || get_key(&c->peer, 1) == NULL)
+			continue;
+		syslog(LOG_INFO, "Securing the LE link to '%s' (%s), which " \
+		    "opened before " HCSECD_IDENT " could see it", name_of(c),
+		    bt_ntoa(&c->peer, NULL));
+		conn_secure(c);
+	}
+
+	return (0);
+}
+
+/* Secure the LE links that are open now (at start and after a reload). */
+void
+le_open_links(void)
+{
+
+	bt_devenum(open_links_node, NULL);
 }
 
 /* Encryption Change or Encryption Key Refresh Complete */

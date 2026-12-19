@@ -24,7 +24,7 @@
 .\"
 .\" $Id: ng_hci.4,v 1.3 2003/05/21 19:37:35 max Exp $
 .\"
-.Dd September 13, 2026
+.Dd December 19, 2026
 .Dt NG_HCI 4
 .Os
 .Sh NAME
@@ -332,7 +332,10 @@ Returns content of the neighbor cache.
 .It Dv NGM_HCI_NODE_FLUSH_NEIGHBOR_CACHE
 Remove all neighbor cache entries.
 .It Dv NGM_HCI_NODE_GET_CON_LIST
-Returns list of active baseband connections (i.e., ACL and SCO links).
+Returns list of active connections: ACL, SCO and LE links.
+For an LE link the link type gives the remote device's address type,
+public or random, and the role says whether the local device is Central
+(master) or Peripheral (slave).
 .It Dv NGM_HCI_NODE_GET_STAT
 Returns various statistic counters.
 .It Dv NGM_HCI_NODE_RESET_STAT
@@ -363,6 +366,19 @@ Note that actual role switch at Bluetooth link level will only be performed if
 hardware supports role switch and it was enabled.
 .It NGM_HCI_NODE_GET_ROLE_SWITCH
 Returns the value of the role switch for the node.
+.It Dv NGM_HCI_NODE_SET_LE_AUTOCONNECT
+Sets the value of LE auto-connect.
+While it is not zero, the node keeps an LE connection pending that uses
+the controller's Filter Accept List, so the controller connects to any
+device on that list as soon as it advertises.
+The node cancels the pending connection while it makes a connection that
+an upper layer asked for, and starts it again afterwards.
+The Filter Accept List is filled by user space, for example by
+.Xr hcsecd 8 ,
+which must clear this value before it changes the list.
+It is off by default, and a controller reset clears it.
+.It Dv NGM_HCI_NODE_GET_LE_AUTOCONNECT
+Returns the value of LE auto-connect for the node.
 .El
 .Sh SHUTDOWN
 This node shuts down upon receipt of a

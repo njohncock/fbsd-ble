@@ -87,9 +87,9 @@ The stuck pending connection a missed connection attempt leaves behind
 kernel (D21).
 
 Still to do: address resolution for devices that use resolvable private
-addresses (D12), with a device that does; `hcsecd` encrypting LE links
-that were already open when it started (K42: until then `bthidd` drops
-such a link after 30 s, D24).
+addresses (D12), with a device that does. `hcsecd` secures LE links that
+were already open when it started (D26, K43); `bthidd` still drops a link
+left unencrypted for 30 s (D24).
 
 - Pairing over the SMP channel: LE legacy pairing and LE Secure
   Connections, Just Works and Passkey Entry, with the host as DisplayOnly
@@ -152,11 +152,15 @@ Next:
 
 - Test sleep: the mouse sleeping and waking, and the laptop suspending
   and resuming, with auto-connect on.
-- `hcsecd` encrypting links that opened before it started (see M2).
+- `hcsecd` encrypting links that opened before it started (D26): test
+  on hardware by restarting `hcsecd` while the mouse is connected.
 
 - Reconnect paired devices automatically when they advertise, and survive
   the device or the laptop sleeping.
-- Manual pages for everything changed or added.
+- Manual pages for everything changed or added: `hcsecd.8`,
+  `hcsecd.conf.5`, `bthidd.8`, `bthidcontrol.8`,
+  `bluetooth.device.conf.5`, `ng_hci.4` and `ng_btsocket.4` are up to
+  date (2026-12-19). `bthidd.conf(5)` still does not exist, as before.
 - Send the work upstream: split into reviewable changes, post to
   reviews.freebsd.org, and coordinate with the Foundation's laptop project
   (PROVENANCE.md, K2).

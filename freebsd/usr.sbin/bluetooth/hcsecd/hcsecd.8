@@ -24,7 +24,7 @@
 .\"
 .\" $Id: hcsecd.8,v 1.8 2003/09/08 18:54:20 max Exp $
 .\"
-.Dd November 16, 2002
+.Dd December 19, 2026
 .Dt HCSECD 8
 .Os
 .Sh NAME
@@ -165,6 +165,16 @@ signal, and every 30 seconds, which restores it after an adapter reset.
 When
 .Nm
 exits it switches auto-connect off.
+.Pp
+LE connections that opened before
+.Nm
+started, for example while it was being restarted, are found in each
+adapter's connection list when it starts and after a
+.Dv HUP
+signal.
+Those on which the local device is Central and that are not yet encrypted
+are handled as new connections: encrypted with the stored keys, or paired
+if the device has an entry in the configuration file but no keys.
 .Ss Options
 The command line options are as follows:
 .Bl -tag -width indent

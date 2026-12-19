@@ -24,7 +24,7 @@
 .\"
 .\" $Id: ng_btsocket.4,v 1.7 2003/05/21 19:37:35 max Exp $
 .\"
-.Dd September 13, 2026
+.Dd December 19, 2026
 .Dt NG_BTSOCKET 4
 .Os
 .Sh NAME
@@ -97,8 +97,8 @@ Remove all neighbor cache entries for the HCI node.
 .It Dv SIOC_HCI_RAW_NODE_GET_NEIGHBOR_CACHE
 Returns content of the neighbor cache for the HCI node.
 .It Dv SIOC_HCI_RAW_NODE_GET_CON_LIST
-Returns list of active baseband connections (i.e., ACL and SCO links) for
-the HCI node.
+Returns list of active connections (ACL, SCO and LE links) for the HCI
+node.
 .It SIOC_HCI_RAW_NODE_GET_LINK_POLICY_MASK
 Returns current link policy settings mask for the HCI node.
 .It SIOC_HCI_RAW_NODE_SET_LINK_POLICY_MASK
@@ -111,6 +111,15 @@ Sets current packet mask for the HCI node.
 Returns current value of the role switch parameter for the HCI node.
 .It SIOC_HCI_RAW_NODE_SET_ROLE_SWITCH
 Sets new value of the role switch parameter for the HCI node.
+.It Dv SIOC_HCI_RAW_NODE_GET_LE_AUTOCONNECT
+Returns current value of the LE auto-connect parameter for the HCI node.
+.It Dv SIOC_HCI_RAW_NODE_SET_LE_AUTOCONNECT
+Sets new value of the LE auto-connect parameter for the HCI node; see
+.Xr ng_hci 4 .
+Only the super-user can set it.
+The node acts on it after the request returns: a following
+.Dv SIOC_HCI_RAW_NODE_GET_LE_AUTOCONNECT
+waits until it has.
 .El
 .Pp
 The

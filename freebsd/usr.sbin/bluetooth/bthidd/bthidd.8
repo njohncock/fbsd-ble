@@ -119,6 +119,13 @@ has switched it on, the adapter connects to a paired device whenever it
 wakes up and advertises, and
 .Nm
 opens its session as soon as it is connected.
+If the link of a device that is not being paired is still not encrypted
+30 seconds after the session opens,
+.Nm
+closes the session and drops the link, so that the device connects again
+on a new link that
+.Xr hcsecd 8
+can secure.
 Otherwise
 .Nm
 keeps a connection to the device pending, and the device is connected when
