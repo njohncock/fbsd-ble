@@ -628,3 +628,26 @@ A build mistake hid the LE code in the first run: `CFLAGS+=` given on
 the build without OpenSSL was invalid too. Pass extra flags in the
 environment (`env CFLAGS=... make`), and check the objects with `nm`.
 Both builds were redone that way and checked.
+
+### K29. Reconnecting the bonded mouse with its stored key (2026-12-19)
+
+Observed after K28, with the mouse woken by moving it, not in pairing
+mode:
+
+- It advertised from the same address as when it paired,
+  `13:08:ac:00:02:4c`, with different data: Flags `04` (no
+  discoverable mode bit; `05` in pairing mode), Appearance and the name,
+  no service UUID list.
+- A new `hcsecd` process restored its keys from
+  `/var/db/hcsecd.le.keys`, saw the connection, sent
+  HCI_LE_Enable_Encryption with the stored LTK, EDIV and Rand, and got
+  "Link … encrypted with its stored key", with no pairing. HID
+  Information was readable at once, and 508 notifications arrived in the
+  10 s hold while the mouse moved.
+- An attempt made while the mouse had gone back to sleep timed out and
+  left a connection pending (K8); `tools/lecancel` cleared it.
+
+So the bonded mouse kept its address over sleep and wake, which fits the
+guess in `docs/design.md` (one stable address per channel once bonded, a
+new one each time a channel enters pairing mode). One observation; a
+channel switch is still to be tried.

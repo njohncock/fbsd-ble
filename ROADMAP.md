@@ -76,8 +76,12 @@ On hardware, 2026-12-19: the test mouse paired (LE legacy pairing, Just
 Works) and its key was saved; protected values became readable
 (PROVENANCE.md, K28).
 
-Still to do: reconnecting with the saved key; recognising the mouse when
-its address changes, which it does without giving an IRK (K28, D12).
+Reconnecting encrypted the link with the saved key, without pairing
+again (K29).
+
+Still to do: what happens to the bonded mouse's address when it switches
+channel (it gives no IRK, K28, D12); fixing the stuck pending connection
+(K8) that a missed connection attempt leaves behind.
 
 - Pairing over the SMP channel: LE legacy pairing and LE Secure
   Connections, Just Works and Passkey Entry, with the host as DisplayOnly
