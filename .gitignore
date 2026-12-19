@@ -1,0 +1,8 @@
+# Reference documents: copyrighted, kept locally only (HERITAGE.md)
+refs/
+# Build outputs
+*.o
+*.ko
+*.full
+*.debug
+.depend*

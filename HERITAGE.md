@@ -1,0 +1,161 @@
+# Heritage
+
+Where every piece of knowledge and every decision in this project comes
+from. The goal is code that could be merged into the FreeBSD base system,
+so each source must be one whose use cannot stop that.
+
+## Rules
+
+- **Allowed sources:** the Bluetooth SIG's published specifications (read
+  as references; their text is not copied), the FreeBSD source tree
+  (BSD-licensed), public-domain material, and code under licences
+  compatible with FreeBSD's base system: BSD, MIT, ISC, Apache 2.0 (see S3
+  for its limits here).
+- **Excluded sources:** anything under the GPL family (GPL, LGPL, AGPL);
+  anything with no licence (all rights reserved, whoever wrote it); and
+  anything whose licence is unclear. In particular, BlueZ and the Linux
+  kernel's Bluetooth code are not opened, read or searched, and no web page
+  quoting them is used. A source whose licence is not yet checked is not
+  used. Excluded sources are listed below with the reason.
+- **Status information is not code.** Project pages, issue trackers and
+  mailing lists may be read to learn who is doing what (so work is not
+  duplicated). They are listed as sources when they shape a decision.
+- **Every fact traces to a source.** Protocol details (packet formats,
+  opcodes, state machines, cryptographic functions) are taken from the
+  specification and cited by volume, part and section. Knowledge from
+  memory or experience is checked against an allowed source before it is
+  relied on, and that source is cited.
+- **Code is written, not copied,** unless it comes from the FreeBSD tree
+  itself. If code from S3 or another permissive source were ever adapted
+  rather than only consulted, the file says so and keeps its notices, and
+  this log records it.
+
+## Sources
+
+| Id | Source | Version / where | Licence | Status |
+|---|---|---|---|---|
+| S1 | Bluetooth Core Specification | 6.x, from bluetooth.com/specifications (downloaded by hand into `refs/`, not committed: the site refuses automated downloads) | © Bluetooth SIG; free to read and implement, not to redistribute | **To download** |
+| S2 | FreeBSD source tree, `main` | commit `0f194ebbc0396b2eb838eeb36275a8ed40bd1529` (2026-12-18), from `https://git.freebsd.org/src.git`, sparse clone of the Bluetooth paths; imported under `freebsd/` | BSD-2-Clause (SPDX lines checked on import: 155 BSD-2-Clause, no other licence, no GPL text) | In use |
+| S2h | FreeBSD git history | `/usr/src` on the development machine (`stable/15` at `06c2e9b7685b`), used only for `git log`; its files are not imported, because that tree carries a local, unpublished patch to `ng_ubt_intel.c` | BSD-2-Clause | In use (history only) |
+| S3 | Apache NimBLE (`apache/mynewt-nimble`) | not yet fetched; a pinned commit will be recorded when it is | Apache 2.0, with some files under other licences: each file's licence is checked before it is read | Not yet used |
+| S4 | FreeBSD `style(9)` manual page | FreeBSD 15.1 (`man 9 style`) | BSD-2-Clause | In use, for code style |
+| S5 | HID over GATT Profile (HOGP) and the GATT services it uses (HID Service, Battery Service, Device Information Service) | from bluetooth.com/specifications (by hand into `refs/`) | © Bluetooth SIG, as S1 | **To download** |
+| S6 | FreeBSD Foundation Laptop Support and Usability project | `github.com/FreeBSDFoundation/proj-laptop`: README, monthly updates 2026-04 to 2026-07, issues #44 and #113; the Foundation blog post "FreeBSD Closes the Laptop Gap: Year One Project Update" (2025-12-18); the 2024 Q4 status report. Read 2026-12-19. | Project status pages (no code used) | Read |
+| S8 | "martinfilla/bluetooth", FreeBSD Wiki | `wiki.freebsd.org/martinfilla/bluetooth`, last edited 2026-08-13 by martinfilla; saved by the user from a browser (the wiki blocks automated access) and read 2026-12-19. An orientation guide to the stack: users' setup, the node topology, source layout and naming, and "Where Help Is Needed". No code. | Wiki text, no licence stated (the "GPL licensed" footer is the MoinMoin wiki software's, not the page's). Used for orientation only; every claim taken from it is checked against S2. | Read |
+| S7 | FreeBSD commit lists for the Bluetooth paths on `main` | `cgit.freebsd.org/src/log/` for `sys/netgraph/bluetooth`, `usr.sbin/bluetooth`, `lib/libbluetooth`, and bug 265066's commit mails (`4ae0fa8a2f8b`). Read 2026-12-19. | Status information | Read |
+
+### Excluded
+
+| Id | Source | Why |
+|---|---|---|
+| X1 | BlueZ; the Linux kernel's Bluetooth code | GPL. Never opened. |
+| X2 | `github.com/takawata/FreeBSD-BLE` and its fork `rhaberkorn/FreeBSD-BLE` | Userland LE tools (`lesecd`, `lepair`, `lehid` with a working HOGP mouse) by Takanori Watanabe, who wrote FreeBSD's in-tree LE support. Neither repository has a licence (checked 2026-12-19: no licence on GitHub, no `LICENSE` or `COPYING` file), so the code is all rights reserved and could not go into FreeBSD. Its code has not been read. Only the landing pages were seen: the folder names above and the README's first paragraph. **Could become usable** if the author adds a BSD licence: asking him is the user's decision. |
+
+## Log
+
+Newest last. Each entry: what was learned or decided, and its sources.
+
+### K1. What FreeBSD's stack already does for Low Energy (2026-12-19)
+
+From reading S2 (paths relative to `freebsd/`):
+
+- HCI: LE command opcodes 0x0001–0x001f and 0x0023/0x0024 are defined
+  (`sys/netgraph/bluetooth/include/ng_hci.h`), including LE Start
+  Encryption (0x0019) and the Long Term Key Request reply and negative
+  reply (0x001a, 0x001b). The LE meta event (0x3e) is parsed for
+  connection complete, advertising report and connection update
+  (`hci/ng_hci_evnt.c`); Long Term Key Request and Read Remote Features
+  Complete are marked "TBD" there and dropped by the HCI node.
+- Connections: LE links use link types 0x02/0x03 (public, random address;
+  `ng_hci.h`). `hccontrol le_connect` makes one
+  (`usr.sbin/bluetooth/hccontrol/le.c`).
+- L2CAP: the fixed channels for ATT (CID 0x0004) and SMP (CID 0x0006) are
+  carried (`include/ng_l2cap.h`, `l2cap/ng_l2cap_*.c`), reached from user
+  space through L2CAP sockets with `l2cap_bdaddr_type` set to an LE type
+  and `l2cap_cid` set to the fixed channel (`socket/ng_btsocket_l2cap.c`).
+  A socket option blocks until the link is encrypted (S2h: commit
+  `3a601a238175`, 2015-10-27, "Bluetooth LE Security Management channel
+  support").
+- Classic Secure Simple Pairing: the HCI messages are defined (S7: commit
+  `4ae0fa8a2f8b`, 2025-01-27, "ng_hci: add support for Bluetooth Secure
+  Simple Pairing", PR 265066), and the HCI node passes the IO Capability
+  Request and Simple Pairing Complete events on (`hci/ng_hci_evnt.c`).
+  Nothing in user space answers them: `hcsecd` handles only PIN Code and
+  Link Key requests (`usr.sbin/bluetooth/hcsecd`).
+- User space: `bthidd` handles classic HID. It parses HID report
+  descriptors with the base system's `libusbhid` and makes keyboards and
+  mice through `vkbd`/`sysmouse` or, with `-u`, through `uinput` and evdev
+  (`usr.sbin/bluetooth/bthidd/hid.c`, `btuinput.c`).
+
+History from S2h: the stack by Maksim Yevmenkin (2001–2004); Low Energy
+work by Takanori Watanabe (2015–2020) and Hans Petter Selasky (2020).
+
+### K2. Who else is working on FreeBSD Bluetooth (2026-12-19)
+
+From S6 and S7:
+
+- The Foundation's laptop project has one Bluetooth task (issue #113, under
+  #44). It was paused in June 2026 because the stack is "unstable and
+  unreliable" (christosmarg, 2026-07-09). Li-Wen Hsu (lwhsu, 2026-09-16)
+  reports fixes in testing and not yet in review: a kernel paging
+  parameter that fails about a third of first connections, `hccontrol` LE
+  scan and "SSP mode" fixes, an rc script fix, and work on "the security
+  side of link handling" and kernel panics, to follow disclosure. Fixed and
+  committed: `bthidd` could not load its kernel modules (`b5fe1bc5c6e4`).
+- Nothing in S6 or S7 covers GATT, SMP, HOGP or an SSP agent in user
+  space. Recent `main` commits (S7) are fixes, device IDs and firmware
+  loaders, plus `hccontrol` LE advertising data (`2c6feab25329`).
+
+Consequence: the first goal (LE mice and keyboards) is not duplicated.
+Changes near lwhsu's pending work (`hccontrol` SSP mode and LE scan, link
+security, paging) should wait for it, or be coordinated with him.
+
+### D1. Work as changes to FreeBSD's own files (2026-12-19)
+
+Sources: the project's goal (an upgrade, backwards compatible, mergeable)
+and S2. The FreeBSD Bluetooth sources are imported unchanged under
+`freebsd/`, laid out as in the FreeBSD tree, from `main` (S2): patches for
+FreeBSD are made against `main`. All work is commits on top, so
+`git diff` against the import commit is the patch set for FreeBSD. When
+`main` moves, the import is refreshed in its own commit.
+
+### D2. Language, style, licence and libraries (2026-12-19)
+
+Sources: S2, S4, and the project's goal. Code is C, in `style(9)`. New
+files carry `SPDX-License-Identifier: BSD-2-Clause` and a copyright line
+like the existing files. Only libraries in the base system are used.
+
+### D3. The first goal goes through `bthidd` (2026-12-19)
+
+Sources: K1, and the role of HOGP in S5 (to be confirmed against S5 once
+downloaded). LE mice and keyboards carry the same HID reports as classic
+ones, so `bthidd`'s report handling and its `uinput` output can serve
+both. The plan, in `ROADMAP.md`: answer LE security in user space (SMP and
+the Long Term Key Request), add a GATT client, then teach `bthidd` HOGP.
+
+### K3. User space sees every HCI event, the dropped ones too (2026-12-19)
+
+From S2: `ng_hci_rcvdata()` in `sys/netgraph/bluetooth/hci/ng_hci_main.c`
+calls `ng_hci_mtap()` (`hci/ng_hci_misc.c`) on every incoming packet before
+processing it, and `ng_hci_mtap()` sends a copy to the raw hook, where raw
+HCI sockets read it. So the LE Long Term Key Request event, which the HCI
+node itself drops (K1), reaches a daemon on a raw HCI socket (subject to
+that socket's filter), as PIN Code requests reach `hcsecd` today. Answering
+it needs no kernel change.
+
+### K4. Which classic SSP events the HCI node rejects (2026-12-19)
+
+Pointed to by S8 ("Where Help Is Needed"), checked against S2:
+`ng_hci_process_event()` in `sys/netgraph/bluetooth/hci/ng_hci_evnt.c`
+passes IO Capability Request (0x31) and Simple Pairing Complete (0x36)
+through, but User Confirmation Request (0x33, defined in
+`include/ng_hci.h`) and the other SSP events reach `default:`, which frees
+the event and returns `EINVAL`. The raw copy has already been sent
+(K3), so a user-space daemon still sees them; the kernel only logs the
+error. Listing them with the events that "do not need post processing" is
+a small kernel change for the SSP goal, near lwhsu's pending "SSP mode"
+work (K2).
+
+S8 also describes the SSP work as "mostly a userland task": extend
+`hcsecd`'s event filter (three events today), handle the SSP events, and
+add `write_simple_pairing_mode` to `hccontrol`. This matches K1 and K3.

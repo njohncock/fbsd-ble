@@ -1,0 +1,101 @@
+# Roadmap
+
+The first goal is Bluetooth LE mice and keyboards (HOGP). The milestones
+build on what FreeBSD already has (HERITAGE.md, K1 and K3): LE connections,
+the ATT and SMP fixed channels as L2CAP sockets, and every HCI event
+visible to a root daemon on a raw HCI socket. What is missing is in user
+space: LE security (SMP, key storage, the Long Term Key Request), a GATT
+client, and HOGP in `bthidd`.
+
+Each milestone ends with HERITAGE.md updated and the change reviewed
+against `style(9)`. Protocol facts are cited from the specification (S1,
+S5) as they are used.
+
+## M0. References and a baseline
+
+- Download the specifications into `refs/` (README.md) and record their
+  versions in HERITAGE.md.
+- On real hardware (the development laptop's Intel AX201), check what works
+  today with the in-tree tools: `hccontrol le_enable`, `le_scan`,
+  `le_connect` to an LE mouse or keyboard, and an L2CAP socket on the ATT
+  channel. Write down what happens in `docs/baseline.md`.
+- Get the LE devices to test with: at least one LE-only mouse and one
+  LE-only keyboard, and note how each pairs (Just Works, passkey, LE Secure
+  Connections or legacy) and whether it uses a random address.
+
+## M1. Design
+
+`docs/design.md`, before any code:
+
+- **Where LE security lives.** Probably `hcsecd`: it already owns pairing
+  and keys, and the LE Long Term Key Request arrives on the same raw HCI
+  socket as the PIN and Link Key requests it answers today (K3). It gains
+  an SMP side on the SMP fixed channel. Classic behaviour and
+  `hcsecd.conf` stay as they are; LE keys go in their own file beside
+  `/var/db/hcsecd.keys`, so the existing file format does not change.
+- **Cryptography.** SMP needs AES-128, AES-CMAC and, for LE Secure
+  Connections, P-256 ECDH (S1, Vol 3 Part H). Two routes, both available
+  without new dependencies: the controller's own HCI commands (LE Encrypt,
+  LE Read Local P-256 Public Key, LE Generate DHKey, which FreeBSD already
+  defines or receives), or `libcrypto` from the base system's OpenSSL.
+  Choose one, with reasons, in the design.
+- **Addresses and privacy.** Many LE keyboards and mice use resolvable
+  private addresses, which change. The host must store each device's
+  Identity Resolving Key (distributed during pairing) and resolve the
+  address when the device returns, in software or with the controller's
+  resolving list.
+- **The GATT client.** Where it lives (inside `bthidd` first, or a small
+  library in `lib/libbluetooth` if other programs will need it) and its
+  interface.
+- **Reconnection.** A paired LE device announces itself by advertising
+  when it wakes. Who scans for it, who connects, and how this fits with
+  `bthidd`'s existing client and server roles.
+- **Configuration.** How an LE device is described in `bthidd.conf` and
+  `hcsecd.conf`, and how `bthidcontrol` and `bluetooth-config` learn about
+  LE, compatibly with the existing syntax.
+
+## M2. LE pairing (SMP)
+
+- Pairing over the SMP channel: LE legacy pairing (Just Works, passkey)
+  and LE Secure Connections (Just Works, passkey, numeric comparison).
+- Key distribution: store the LTK, IRK and identity address per device.
+- Answer the LE Long Term Key Request when a paired device reconnects, and
+  start encryption when the host is the one connecting.
+- A way to pair from the command line (`hccontrol` or a new small tool),
+  and a way for the user to confirm a number or type a passkey.
+
+## M3. GATT client
+
+- ATT requests and responses: MTU exchange, Find Information, Read By
+  Type, Read By Group Type, Read, Read Blob, Write, notifications.
+- GATT procedures: primary service discovery, characteristic and
+  descriptor discovery, enabling notifications through the Client
+  Characteristic Configuration descriptor.
+
+## M4. HOGP in `bthidd`
+
+- For an LE device: find the HID Service, read its Report Map (the HID
+  report descriptor), map each Report characteristic to its report ID and
+  type, enable notifications on the input reports, and hand each
+  notification to `bthidd`'s existing report handling, so keyboards and
+  mice come out through `vkbd`/`sysmouse` or `uinput` as they do for
+  classic devices.
+- Output reports (keyboard LEDs) and Protocol Mode where needed.
+- Battery level from the Battery Service, for later use by desktop tools.
+
+## M5. Reconnection and daily use
+
+- Reconnect paired devices automatically when they advertise, and survive
+  the device or the laptop sleeping.
+- Manual pages for everything changed or added.
+- Send the work upstream: split into reviewable changes, post to
+  reviews.freebsd.org, and coordinate with the Foundation's laptop project
+  (HERITAGE.md, K2).
+
+## Later goals
+
+- **Classic Secure Simple Pairing** in `hcsecd`: the IO Capability, User
+  Confirmation, Passkey and Simple Pairing Complete events (K4). Coordinate
+  with Li-Wen Hsu's pending "SSP mode" and link security work (K2) before
+  starting.
+- LE audio and other profiles are out of scope for now.
