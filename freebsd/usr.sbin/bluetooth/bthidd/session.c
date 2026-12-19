@@ -76,6 +76,7 @@ session_open(bthid_server_p srv, hid_device_p const d)
 	s->obutt = 0;
 	s->le = 0;
 	s->le_error = 0;
+	s->le_link = 0;
 	s->gatt = NULL;
 	s->hogp = NULL;
 

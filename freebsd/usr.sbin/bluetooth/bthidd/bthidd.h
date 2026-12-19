@@ -80,6 +80,7 @@ struct bthid_session
 	bitstr_t			*keys2;	/* keys map (old) */
 	int32_t				 le;	/* LE: intr is ATT */
 	int32_t				 le_error; /* LE: close it */
+	time_t				 le_link; /* LE: link seen open, W4INTR */
 	struct gatt_client		*gatt;	/* LE: GATT client */
 	struct hogp			*hogp;	/* LE: HID over GATT */
 	LIST_ENTRY(bthid_session)	 next;	/* link to next */
@@ -94,6 +95,7 @@ int32_t		server_do        (bthid_server_p srv);
 
 int32_t		client_rescan    (bthid_server_p srv);
 int32_t		client_connect   (bthid_server_p srv, int fd);
+void		client_abandon   (bthid_session_p s);
 
 bthid_session_p	session_open     (bthid_server_p srv, hid_device_p const d);
 bthid_session_p	session_by_bdaddr(bthid_server_p srv, bdaddr_p bdaddr);
@@ -114,6 +116,7 @@ void		le_timers        (bthid_server_p srv);
 void		le_cancel_connect(void);
 int32_t		le_autoconnect   (void);
 int32_t		le_device_connected(bdaddr_p bdaddr);
+void		le_disconnect    (bdaddr_p bdaddr);
 int32_t		le_events_open   (void);
 void		le_events_read   (bthid_server_p srv);
 int32_t		client_open      (bthid_server_p srv, hid_device_p d);

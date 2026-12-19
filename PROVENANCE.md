@@ -1078,3 +1078,39 @@ S2, `sys/netgraph/bluetooth`, read before changing them:
 - `ng_btsocket` cannot be unloaded (its `MOD_UNLOAD` answers EBUSY), so
   its new ioctls need a reboot to test; `ng_hci` and `ng_l2cap` can be
   swapped once the adapter's nodes are shut down.
+
+### K42. A stuck LE link after `hcsecd` restarts, and HCI_Disconnect (2026-12-19)
+
+- **Seen on the test machine, 22:04-22:07:** `hcsecd` was not running
+  when the mouse's link opened, and was started a minute later. Nothing
+  encrypted the link, so `bthidd`'s ATT socket stayed in
+  `NG_BTSOCKET_L2CAP_W4_ENC_CHANGE`, whose only limit is the socket
+  timeout, `net.bluetooth.l2cap.ertx_timeout` (300 s;
+  `ng_btsocket_l2cap_process_timeout`). The mouse was dead for about
+  three minutes, until it was switched off.
+- **A lost link reads as a connect:** when the link dropped, the socket
+  became writable with `SO_ERROR` 0 (`ng_btsocket_l2cap_process_l2ca_discon_ind`
+  sets none), so `bthidd` started GATT and its first send failed with
+  EPIPE. `getpeername(2)` answers ENOTCONN once `SS_ISCONNECTED` is clear
+  (`kern_getpeername`), which tells the two apart.
+- **HCI_Disconnect** (Core v7.0, Vol 4, Part E, 7.1.6): OGF 0x01,
+  OCF 0x0006; Connection_Handle (2 octets), Reason (1 octet, one of 0x05,
+  0x13-0x15, 0x1A, 0x29, 0x3B). The controller answers with Command
+  Status, and Disconnection Complete follows.
+
+### D24. `bthidd` gives up on a link that is not encrypted (2026-12-19)
+
+- A session waiting for its ATT socket (W4INTR) whose device has an open
+  LE link (the node's connection list) for 30 s is abandoned: the socket
+  is closed and the link dropped with HCI_Disconnect, Reason 0x13 (Remote
+  User Terminated Connection; 0x05, Authentication Failure, could make a
+  device discard its bond). With auto-connect (D23) the device comes
+  back on a new link, which `hcsecd` sees and encrypts. 30 s is our
+  choice: encryption with a stored key takes about a second (K42).
+- A device being paired (`new_device`) is left to the kernel's timeout,
+  since pairing may wait for the user.
+- A link lost before encryption (K42) is reported as such and the
+  session closed, instead of starting GATT on a dead socket.
+- The command goes on its own `bt_devopen` socket, not `bt_devenum`'s.
+- `hcsecd` encrypting links that opened before it started would remove
+  the cause; that is separate work.

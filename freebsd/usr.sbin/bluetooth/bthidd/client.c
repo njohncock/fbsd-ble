@@ -202,6 +202,22 @@ client_connect(bthid_server_p srv, int32_t fd)
 	}
 
 	if (s->le) {
+		struct sockaddr_l2cap	sa;
+
+		/*
+		 * A link lost while the socket waits for encryption leaves
+		 * it disconnected with no socket error.
+		 */
+		len = sizeof(sa);
+		if (getpeername(fd, (struct sockaddr *) &sa, &len) < 0) {
+			syslog(LOG_ERR, "Link to %s was lost before it was " \
+				"encrypted", bt_ntoa(&s->bdaddr, NULL));
+			session_close(s);
+			connect_in_progress = 0;
+
+			return (0);
+		}
+
 		/* The ATT channel is open, and the link encrypted */
 		assert(s->state == W4INTR && s->intr == fd);
 
@@ -275,6 +291,18 @@ client_connect(bthid_server_p srv, int32_t fd)
 	FD_SET(fd, &srv->rfdset);
 
 	return (0);
+}
+
+/*
+ * Give up on a session whose connect has not completed (le_timers).
+ */
+
+void
+client_abandon(bthid_session_p s)
+{
+
+	session_close(s);
+	connect_in_progress = 0;
 }
 
 /*

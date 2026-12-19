@@ -58,6 +58,16 @@
 #define	OGF_LE				0x08
 #define	OCF_LE_CREATE_CONNECTION_CANCEL	0x000e
 
+/* HCI_Disconnect Reason (Core v7.0, Vol 4, Part E, 7.1.6) */
+#define	REASON_REMOTE_USER_TERMINATED	0x13
+
+/*
+ * How long a session waits for hcsecd to encrypt an open link.  It takes
+ * about a second; the kernel's own limit is the L2CAP ERTX timeout, five
+ * minutes, with the device unusable meanwhile.
+ */
+#define	LE_ENCRYPT_WAIT			30
+
 static int	le_send(void *arg, const uint8_t *pdu, size_t len);
 static void	le_value(void *arg, uint16_t handle, const uint8_t *value,
 		    size_t len, int indication);
@@ -223,6 +233,69 @@ le_device_connected(bdaddr_p bdaddr)
 	return (f.found);
 }
 
+struct drop_con {
+	bdaddr_p	bdaddr;
+	int		dropped;
+};
+
+static int
+disconnect_one(int sock, struct bt_devinfo const *di, void *arg)
+{
+	struct ng_btsocket_hci_raw_con_list	r;
+	ng_hci_node_con_ep			c[LE_CON_MAX];
+	ng_hci_discon_cp			cp;
+	ng_hci_command_status_ep		st;
+	struct bt_devreq			req;
+	struct drop_con				*f = arg;
+	uint32_t				i;
+	int					s;
+
+	memset(&r, 0, sizeof(r));
+	r.num_connections = LE_CON_MAX;
+	r.connections = c;
+	if (ioctl(sock, SIOC_HCI_RAW_NODE_GET_CON_LIST, &r, sizeof(r)) < 0)
+		return (0);
+	for (i = 0; i < r.num_connections && i < LE_CON_MAX; i++) {
+		if ((c[i].link_type != NG_HCI_LINK_LE_PUBLIC &&
+		    c[i].link_type != NG_HCI_LINK_LE_RANDOM) ||
+		    !bdaddr_same(&c[i].bdaddr, f->bdaddr))
+			continue;
+		/* On a socket of its own, as cancel_one() */
+		if ((s = bt_devopen(di->devname)) < 0)
+			return (0);
+		memset(&cp, 0, sizeof(cp));
+		cp.con_handle = htole16(c[i].con_handle);
+		cp.reason = REASON_REMOTE_USER_TERMINATED;
+		memset(&req, 0, sizeof(req));
+		req.opcode = NG_HCI_OPCODE(NG_HCI_OGF_LINK_CONTROL,
+		    NG_HCI_OCF_DISCON);
+		req.cparam = &cp;
+		req.clen = sizeof(cp);
+		req.event = NG_HCI_EVENT_COMMAND_STATUS;
+		req.rparam = &st;
+		req.rlen = sizeof(st);
+		if (bt_devreq(s, &req, 5) == 0 && st.status == 0x00)
+			f->dropped = 1;
+		bt_devclose(s);
+		return (1);
+	}
+	return (0);
+}
+
+/*
+ * Drop the LE link to bdaddr.  With LE auto-connect the controller makes
+ * a new one when the device advertises again, and hcsecd encrypts that.
+ */
+void
+le_disconnect(bdaddr_p bdaddr)
+{
+	struct drop_con	f = { bdaddr, 0 };
+
+	bt_devenum(disconnect_one, &f);
+	if (f.dropped)
+		syslog(LOG_NOTICE, "Disconnected %s", bt_ntoa(bdaddr, NULL));
+}
+
 /* A raw HCI socket for LE Connection Complete events, on every adapter. */
 int32_t
 le_events_open(void)
@@ -309,6 +382,35 @@ le_input(bthid_session_p s, uint8_t *data, int32_t len)
 	return (0);
 }
 
+/*
+ * The ATT socket of a session in W4INTR connects once the link is open
+ * and encrypted.  If the link opens but is not encrypted (hcsecd was not
+ * running when it opened, so never encrypted it), give up on the session
+ * and drop the link, so the next one starts clean.  A device being paired
+ * is left to the kernel's timeout: pairing may wait for the user.
+ */
+static void
+le_encrypt_timer(bthid_session_p s, time_t now)
+{
+	hid_device_p	d;
+
+	if (!le_device_connected(&s->bdaddr)) {
+		s->le_link = 0;
+		return;
+	}
+	if (s->le_link == 0) {
+		s->le_link = now;
+		return;
+	}
+	d = get_hid_device(&s->bdaddr);
+	if (now - s->le_link < LE_ENCRYPT_WAIT || d == NULL || d->new_device)
+		return;
+	syslog(LOG_ERR, "Link to %s was not encrypted in %d seconds; " \
+	    "dropping it", bt_ntoa(&s->bdaddr, NULL), LE_ENCRYPT_WAIT);
+	client_abandon(s);
+	le_disconnect(&s->bdaddr);
+}
+
 /* The ATT transaction timer (Core v7.0, Vol 3, Part F, Section 3.3.3) */
 void
 le_timers(bthid_server_p srv)
@@ -319,6 +421,10 @@ le_timers(bthid_server_p srv)
 
 	clock_gettime(CLOCK_MONOTONIC, &now);
 	LIST_FOREACH_SAFE(s, &srv->sessions, next, next) {
+		if (s->le && s->state == W4INTR) {
+			le_encrypt_timer(s, now.tv_sec);
+			continue;
+		}
 		if (!s->le || s->gatt == NULL)
 			continue;
 		deadline = gatt_deadline(s->gatt);
