@@ -34,15 +34,18 @@ so each source must be one whose use cannot stop that.
 
 | Id | Source | Version / where | Licence | Status |
 |---|---|---|---|---|
-| S1 | Bluetooth Core Specification | 6.x, from bluetooth.com/specifications (downloaded by hand into `refs/`, not committed: the site refuses automated downloads) | © Bluetooth SIG; free to read and implement, not to redistribute | **To download** |
+| S1 | Bluetooth Core Specification | **v7.0, version date 2026-11-02** (Core Specification Working Group), 3810 pages. `refs/Core_v7.0.pdf`, SHA-256 `23757eead2262efd99e2a85786e25a60cfa1350db23c448314655258adf80343`. Downloaded by the user from bluetooth.com/specifications on 2026-12-19; not committed. Cited as "Core v7.0, Vol N, Part X, §n". | © Bluetooth SIG; free to read and implement, not to redistribute | In use |
 | S2 | FreeBSD source tree, `main` | commit `0f194ebbc0396b2eb838eeb36275a8ed40bd1529` (2026-12-18), from `https://git.freebsd.org/src.git`, sparse clone of the Bluetooth paths; imported under `freebsd/` | BSD-2-Clause (SPDX lines checked on import: 155 BSD-2-Clause, no other licence, no GPL text) | In use |
 | S2h | FreeBSD git history | `/usr/src` on the development machine (`stable/15` at `06c2e9b7685b`), used only for `git log`; its files are not imported, because that tree carries a local, unpublished patch to `ng_ubt_intel.c` | BSD-2-Clause | In use (history only) |
 | S3 | Apache NimBLE (`apache/mynewt-nimble`) | not yet fetched; a pinned commit will be recorded when it is | Apache 2.0, with some files under other licences: each file's licence is checked before it is read | Not yet used |
 | S4 | FreeBSD `style(9)` manual page | FreeBSD 15.1 (`man 9 style`) | BSD-2-Clause | In use, for code style |
-| S5 | HID over GATT Profile (HOGP) and the GATT services it uses (HID Service, Battery Service, Device Information Service) | from bluetooth.com/specifications (by hand into `refs/`) | © Bluetooth SIG, as S1 | **To download** |
+| S5 | HID over GATT Profile (HOGP) | **v1.2, version date 2026-04-21** (HID Working Group), 64 pages. `refs/HOGP_v1.2.pdf`, SHA-256 `dd35da33c68ab7a002dd4af5d136511e2721931852ec24fcf351f150f13bfce3`. Downloaded 2026-12-19. | © Bluetooth SIG, as S1 | In use |
+| S5a | HID Service (HIDS) | **v1.1, version date 2026-04-21** (HID Working Group), 33 pages. `refs/HIDS_v1.1.pdf`, SHA-256 `6aedf9a034670c5ea69e151290732122bdf88f6f78eec92605062197cf1a9982`. Downloaded 2026-12-19. | © Bluetooth SIG, as S1 | In use |
+| S5b | Assigned Numbers | **version date 2026-12-09**, 448 pages (UUIDs, AD types, appearance values, company IDs). `refs/Assigned_Numbers.pdf`, SHA-256 `3da270cedd8ba5158fdc96fe6f48bd7f5f158a37a1adb3a7ed367e5a8d4d7a9e`. Downloaded 2026-12-19. | © Bluetooth SIG, as S1 | In use |
+| S5c | Core Specification Supplement 16; Battery Service 1.1; Device Information Service 1.2; Scan Parameters Profile 1.0 and Service 1.0 | from bluetooth.com/specifications (by hand into `refs/`) | © Bluetooth SIG, as S1 | To download (not needed until M4) |
 | S6 | FreeBSD Foundation Laptop Support and Usability project | `github.com/FreeBSDFoundation/proj-laptop`: README, monthly updates 2026-04 to 2026-07, issues #44 and #113; the Foundation blog post "FreeBSD Closes the Laptop Gap: Year One Project Update" (2025-12-18); the 2024 Q4 status report. Read 2026-12-19. | Project status pages (no code used) | Read |
-| S8 | "martinfilla/bluetooth", FreeBSD Wiki | `wiki.freebsd.org/martinfilla/bluetooth`, last edited 2026-08-13 by martinfilla; saved by the user from a browser (the wiki blocks automated access) and read 2026-12-19. An orientation guide to the stack: users' setup, the node topology, source layout and naming, and "Where Help Is Needed". No code. | Wiki text, no licence stated (the "GPL licensed" footer is the MoinMoin wiki software's, not the page's). Used for orientation only; every claim taken from it is checked against S2. | Read |
 | S7 | FreeBSD commit lists for the Bluetooth paths on `main` | `cgit.freebsd.org/src/log/` for `sys/netgraph/bluetooth`, `usr.sbin/bluetooth`, `lib/libbluetooth`, and bug 265066's commit mails (`4ae0fa8a2f8b`). Read 2026-12-19. | Status information | Read |
+| S8 | "martinfilla/bluetooth", FreeBSD Wiki | `wiki.freebsd.org/martinfilla/bluetooth`, last edited 2026-08-13 by martinfilla; saved by the user from a browser (the wiki blocks automated access) and read 2026-12-19. An orientation guide to the stack: users' setup, the node topology, source layout and naming, and "Where Help Is Needed". No code. | Wiki text, no licence stated (the "GPL licensed" footer is the MoinMoin wiki software's, not the page's). Used for orientation only; every claim taken from it is checked against S2. | Read |
 
 ### Excluded
 
@@ -127,8 +130,7 @@ like the existing files. Only libraries in the base system are used.
 
 ### D3. The first goal goes through `bthidd` (2026-12-19)
 
-Sources: K1, and the role of HOGP in S5 (to be confirmed against S5 once
-downloaded). LE mice and keyboards carry the same HID reports as classic
+Sources: K1, and the role of HOGP in S5 (to be confirmed against S5 in M1). LE mice and keyboards carry the same HID reports as classic
 ones, so `bthidd`'s report handling and its `uinput` output can serve
 both. The plan, in `ROADMAP.md`: answer LE security in user space (SMP and
 the Long Term Key Request), add a GATT client, then teach `bthidd` HOGP.

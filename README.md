@@ -37,7 +37,7 @@ devices (Secure Simple Pairing).
 bluetooth.com refuses automated downloads, so fetch these in a browser from
 <https://www.bluetooth.com/specifications/specs/> and save them in `refs/`:
 
-- **Core Specification 6.x** (the newest). The parts needed first: Vol 3
+- **Core Specification 7.0** (the newest adopted version). The parts needed first: Vol 3
   Part A (L2CAP), Part C (GAP), Part F (ATT), Part G (GATT), Part H
   (Security Manager); Vol 4 Part E (HCI); Vol 6 (the LE controller).
 - **HID over GATT Profile** (HOGP), **HID Service** (HIDS), **Battery
@@ -48,7 +48,7 @@ bluetooth.com refuses automated downloads, so fetch these in a browser from
 The HID reports themselves are in the USB HID format, which FreeBSD's
 `libusbhid` and `bthidd` already handle.
 
-Record each document's version and date in HERITAGE.md (S1, S5) when it
+Record each document's version and date in HERITAGE.md (S1, S5–S5c) when it
 arrives.
 
 ## Building and testing
