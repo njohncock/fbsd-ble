@@ -46,6 +46,7 @@ so each source must be one whose use cannot stop that.
 | S6 | FreeBSD Foundation Laptop Support and Usability project | `github.com/FreeBSDFoundation/proj-laptop`: README, monthly updates 2026-04 to 2026-07, issues #44 and #113; the Foundation blog post "FreeBSD Closes the Laptop Gap: Year One Project Update" (2025-12-18); the 2024 Q4 status report. Read 2026-12-19. | Project status pages (no code used) | Read |
 | S7 | FreeBSD commit lists for the Bluetooth paths on `main` | `cgit.freebsd.org/src/log/` for `sys/netgraph/bluetooth`, `usr.sbin/bluetooth`, `lib/libbluetooth`, and bug 265066's commit mails (`4ae0fa8a2f8b`). Read 2026-12-19. | Status information | Read |
 | S8 | "martinfilla/bluetooth", FreeBSD Wiki | `wiki.freebsd.org/martinfilla/bluetooth`, last edited 2026-08-13 by martinfilla; saved by the user from a browser (the wiki blocks automated access) and read 2026-12-19. An orientation guide to the stack: users' setup, the node topology, source layout and naming, and "Where Help Is Needed". No code. | Wiki text, no licence stated (the "GPL licensed" footer is the MoinMoin wiki software's, not the page's). Used for orientation only; every claim taken from it is checked against S2. | Read |
+| S9 | OpenSSL 3.5 manual pages | The base system's copies, `/usr/share/openssl/man` (OpenSSL 3.5.9): `EVP_EncryptInit(3)`, `EVP_MAC(3)`, `EVP_MAC-CMAC(7)`, `EVP_PKEY-EC(7)`, `EVP_PKEY_fromdata(3)`, `EVP_PKEY_public_check(3)`, `EVP_PKEY_derive(3)`, `EVP_PKEY_Q_keygen(3)`, `EVP_PKEY_get_octet_string_param(3)`. Read 2026-12-19, for the libcrypto calls in `smp_crypto.c`. | Apache 2.0 (OpenSSL); documentation of the interface, no code copied | In use |
 
 ### Excluded
 
@@ -391,3 +392,34 @@ command. `hcsecd` declares DisplayOnly, so it never needs an answer, and
 logs the random passkey for keyboards with syslog. Replaces the first
 draft's control socket and pairing client. LE keys stay in their own file
 (D9) because of `read_keys_file()` (K22).
+
+### K23. The SMP cryptographic functions and their sample data (2026-12-19)
+
+S1, Vol 3, Part H, §2.2.1 to §2.2.11: e is AES-128 (FIPS-197) with the
+most significant octet of key and data first; ah, c1 and s1 are built on
+e; f4, f5, f6, g2, h6 and h7 on AES-CMAC (RFC 4493), with multi-octet
+integers fed to AES-CMAC most significant octet first. The SMP PDUs
+carry fields least significant octet first (§3.3, Figure 3.1, and the
+PDU figures of §3.5, e.g. Figure 3.8 for the public key). Sample data:
+the examples in §2.2.3 (c1) and §2.2.4 (s1); Appendix D.1 to D.12 (AES-CMAC,
+f4, f5, f6, g2, h6, ah, h7, and the key conversions of §2.4.2.4 and
+§2.4.2.5); and Vol 2, Part G, §7.1.2, two P-256 data sets. §2.3.5.6.1: a
+received public key shall be checked to be on the P-256 curve, with both
+coordinates in 0 to p − 1 (curve values in Vol 2, Part H, §7.6), and the
+debug key pair is data set 1's key A. S9: libcrypto's
+`EVP_PKEY_public_check(3)` does the full public key validation of
+SP 800-56A rev. 3 for EC keys.
+
+### D13. SMP cryptography in hcsecd/smp_crypto.c, in wire byte order (2026-12-19)
+
+The functions of K23 and P-256 key generation and DHKey computation are
+in `usr.sbin/bluetooth/hcsecd/smp_crypto.[ch]`, on libcrypto (D7). Every
+value is passed in the order it has in SMP PDUs and HCI commands, least
+significant octet first, so the protocol code copies fields in and out
+without reversing them; the functions reverse internally. ATF tests in
+`hcsecd/tests/smp_crypto_test.c` check every sample data set of K23 and
+that invalid public keys are refused: 13 test cases, all passing with
+kyua on FreeBSD 15.1, WARNS 6, clean under valgrind. Not yet built into
+`hcsecd` itself: that comes with the pairing code. Upstream will also need
+a `usr/tests/usr.sbin/bluetooth/hcsecd` entry in
+`etc/mtree/BSD.tests.dist` (S2h), which is outside the imported paths.

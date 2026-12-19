@@ -6,3 +6,6 @@ refs/
 *.full
 *.debug
 .depend*
+*.pieo
+Kyuafile
+freebsd/usr.sbin/bluetooth/hcsecd/tests/smp_crypto_test

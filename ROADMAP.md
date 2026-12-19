@@ -62,6 +62,10 @@ the test mouse needs bonding and encryption (K12, D4).
 
 ## M2. LE pairing (SMP)
 
+**In progress.** Done 2026-12-19: the SMP cryptographic functions and
+P-256 in `hcsecd/smp_crypto.c`, tested against the specification's sample
+data (PROVENANCE.md, D13).
+
 - Pairing over the SMP channel: LE legacy pairing and LE Secure
   Connections, Just Works and Passkey Entry, with the host as DisplayOnly
   so it never needs an answer (design D8).
