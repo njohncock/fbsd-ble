@@ -593,3 +593,38 @@ Security Request answered with Pairing Not Supported. Documented in
   devices without entries, invalid lines, no file, waiting interval);
   valgrind clean, two planted bugs caught. `le.c` itself talks to the
   kernel and is tested on the hardware (M2).
+
+### K28. First LE pairing on hardware: the test mouse (2026-12-19)
+
+Observed, with the `hcsecd` of D18 run by hand (`-d`, a copy of the
+configuration with an entry for the mouse) in place of the stock one,
+and `tools/attprobe -w 15 -v` making the connection:
+
+- `hcsecd` saw the LE connection (handle 2048, Central), opened the SMP
+  channel and paired at once: "LE legacy pairing, unauthenticated,
+  16-octet key". So the mouse does not support Secure Connections, and
+  its IO capabilities gave Just Works. It accepted a 16-octet key (D14).
+- The mouse distributed only its encryption key (LTK, EDIV, Rand), no
+  IRK and no identity address. The line in `/var/db/hcsecd.le.keys`
+  has `size=16 auth=0 sc=0` and no `irk` or `id`.
+- Before pairing, reading HID Information (0x2a4a, handle 0x002d) was
+  refused with Insufficient Authentication (0x05). After pairing it read
+  `01 01 00 03`, and the mouse sent 244 Handle Value Notifications
+  (opcode 0x1b, 10 octets each) during the 15 s hold.
+- SIGHUP reloaded the configuration from the main loop (D18).
+- The mouse advertised from `13:08:ac:00:02:8f`, then within minutes
+  from `13:08:ac:00:02:4c`, both "public". A connection attempt to the
+  old address timed out and left a connection pending in the controller
+  (K8); the next attempt was refused until `tools/lecancel` cancelled it.
+  The kernel's stale entry expired by itself about 40 s later.
+- Without an IRK or identity address, nothing in the specification lets
+  the host recognise the mouse at a new address (D12 depends on the
+  IRK). Whether the bonded mouse keeps one address is the next thing to
+  observe.
+
+A build mistake hid the LE code in the first run: `CFLAGS+=` given on
+`make`'s command line replaces the Makefile's own `CFLAGS+=` lines, so
+`hcsecd.c` was compiled without `-DHCSECD_LE`, and the earlier check of
+the build without OpenSSL was invalid too. Pass extra flags in the
+environment (`env CFLAGS=... make`), and check the objects with `nm`.
+Both builds were redone that way and checked.

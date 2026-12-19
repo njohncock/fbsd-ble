@@ -32,7 +32,9 @@
  * L2CAP socket, exchanges the ATT MTU, lists the device's primary
  * services and their characteristics, and with -v reads every readable
  * characteristic value (long ones in parts).  It checks that the kernel carries
- * ATT traffic over LE, before any security (pairing) is involved.
+ * ATT traffic over LE, before any security (pairing) is involved.  With
+ * -w it first holds the connection open for that many seconds, so that
+ * hcsecd can pair or encrypt before the values are read.
  *
  * Protocol references (PROVENANCE.md, S1): Core v7.0, Vol 3, Part F
  * (ATT) section 3.3.1 (little-endian fields), 3.4.1.1 (ATT_ERROR_RSP),
@@ -134,18 +136,26 @@ main(int argc, char *argv[])
 	uint8_t req[7], rsp[ATT_DEFAULT_MTU];
 	uint8_t addr_type;
 	uint16_t start, group_end;
-	int ch, n, s, len, i;
+	int ch, n, s, len, i, wait;
 	bool values;
+	char *end;
 
 	addr_type = BDADDR_LE_PUBLIC;
 	values = false;
-	while ((ch = getopt(argc, argv, "rv")) != -1) {
+	wait = 0;
+	while ((ch = getopt(argc, argv, "rvw:")) != -1) {
 		switch (ch) {
 		case 'r':
 			addr_type = BDADDR_LE_RANDOM;
 			break;
 		case 'v':
 			values = true;
+			break;
+		case 'w':
+			wait = strtol(optarg, &end, 10);
+			if (*optarg == '\0' || *end != '\0' || wait < 0 ||
+			    wait > 3600)
+				errx(1, "%s: not a number of seconds", optarg);
 			break;
 		default:
 			usage();
@@ -160,6 +170,11 @@ main(int argc, char *argv[])
 
 	s = connect_att(&addr, addr_type);
 	printf("Connected to the ATT channel of %s\n", bt_ntoa(&addr, NULL));
+	if (wait > 0) {
+		printf("Holding the connection for %d seconds\n", wait);
+		fflush(stdout);
+		sleep(wait);
+	}
 
 	/* MTU exchange: offer the default, so no PDU exceeds it. */
 	req[0] = ATT_EXCHANGE_MTU_REQ;
@@ -442,6 +457,6 @@ print_uuid(const uint8_t *p, size_t len)
 static void
 usage(void)
 {
-	fprintf(stderr, "usage: attprobe [-rv] address\n");
+	fprintf(stderr, "usage: attprobe [-rv] [-w seconds] address\n");
 	exit(1);
 }
