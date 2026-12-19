@@ -131,6 +131,10 @@ K33); Protocol Mode is left at its default (Report mode).
 
 ## M5. Reconnection and daily use
 
+**Started 2026-12-19:** installed on the test machine with
+`tools/local-install.sh` (K38); the mouse works through the stock rc
+scripts. Next: accept-list reconnection (D11), the K8 kernel fix.
+
 - Reconnect paired devices automatically when they advertise, and survive
   the device or the laptop sleeping.
 - Manual pages for everything changed or added.

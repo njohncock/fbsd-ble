@@ -965,3 +965,17 @@ stored key, and the query printed an entry in about 3 s. The entry is
 identical to the one written by hand for K35, every field and all 189
 Report Map octets. The `rc.d/bluetooth` change (D22) is not yet tested:
 running it resets the controller.
+
+### K38. Installed on the test machine (2026-12-19)
+
+`tools/local-install.sh` built `b111695` and installed it over pkgbase
+FreeBSD-bluetooth 15.1 (stock files kept in `/var/db/fbsd-ble/stock`),
+with the user's go-ahead. Config: the mouse's `hcsecd.conf` entry,
+`/etc/bluetooth/bthidd.conf` from `bthidcontrol query` (K37),
+`bthidd_enable=YES`. `service bluetooth restart ubt0` ran the new
+`rc.d/bluetooth`: after the controller reset, LE advertising reports
+arrived, so the script had switched LE events on (D22); page scan and the
+local name were set up as before. Then `service hcsecd restart` and
+`service bthidd start` (started with `-u`; it loaded `vkbd`); the
+installed `bthidd` logged "HID over GATT ready" 18 s later, and the user
+confirmed the mouse works.
