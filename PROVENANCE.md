@@ -1194,3 +1194,9 @@ S2, `sys/netgraph/bluetooth`, read before changing them:
   a Peripheral link the controller would refuse LE_Enable_Encryption,
   which is only logged; this host does not advertise, so it has none.
 - `bthidd`'s 30 s limit (D24) stays, for links `hcsecd` cannot secure.
+- **On hardware, 22:39:** with `hcsecd` stopped, the mouse reconnected
+  through `bthidd`'s pending connection, unencrypted (`NONE` in the
+  connection list). `hcsecd` started 3 s later; within 1 s the link was
+  encrypted (`P2P`) and `bthidd` logged "HID over GATT ready". The
+  "Securing" line is LOG_INFO, which the default `syslog.conf` does not
+  write to `/var/log/messages`.

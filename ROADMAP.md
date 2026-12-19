@@ -147,13 +147,14 @@ On 2026-12-19 the machine rebooted onto the installed modules (D25)
 through the stock boot path: `hcsecd` put the mouse on the accept list
 and it reconnected about 1 s after a button press; the `nextboot` kernel
 copy is gone.
+`hcsecd` securing a link that opened while it was stopped (D26) worked
+on hardware the same day: started 3 s after the mouse's unencrypted
+link opened, it had the link encrypted and `bthidd` ready within 1 s.
 
 Next:
 
 - Test sleep: the mouse sleeping and waking, and the laptop suspending
   and resuming, with auto-connect on.
-- `hcsecd` encrypting links that opened before it started (D26): test
-  on hardware by restarting `hcsecd` while the mouse is connected.
 
 - Reconnect paired devices automatically when they advertise, and survive
   the device or the laptop sleeping.
