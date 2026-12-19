@@ -826,7 +826,7 @@ Report becomes `0xa1`, Report ID (if not 0), data, and
 `hogp_output()` takes `0xa2`, Report ID, data, which are the packets
 `bthidd`'s classic code already reads and writes (D6). Choices:
 
-- The default ATT_MTU is kept, so §4.4's exchange is not needed. The
+- The default ATT_MTU is kept, so §4.5's exchange is not needed. The
   mouse's reports fit in 20 octets, and a larger MTU depends on the
   kernel's L2CAP buffers, not yet checked.
 - Only the first HID Service is used; the number found is reported.
