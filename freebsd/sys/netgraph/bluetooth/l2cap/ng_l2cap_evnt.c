@@ -357,12 +357,60 @@ ng_l2cap_process_lesignal_cmd(ng_l2cap_con_p con)
 	return (0);
 } /* ng_l2cap_process_signal_cmd */
 /*Update Paramater Request*/
-static int ng_l2cap_process_cmd_urq(ng_l2cap_con_p con, uint8_t ident)
+/*
+ * L2CAP_CONNECTION_PARAMETER_UPDATE_REQ (Vol 3 Part A, 4.20): a
+ * Peripheral asks for new connection parameters. Accept them and pass
+ * them to the controller (HCI_LE_Connection_Update), or reject them if
+ * they are out of range: the fields mean what they mean in
+ * LL_CONNECTION_PARAM_REQ (Vol 6 Part B, 2.4.2.16), with the ranges of
+ * HCI_LE_Connection_Update (Vol 4 Part E, 7.8.18). Answering "accepted"
+ * without passing them on, as before, left the device believing in
+ * parameters that were never used.
+ */
+static int
+ng_l2cap_process_cmd_urq(ng_l2cap_con_p con, uint8_t ident)
 {
-	/* We do not implement parameter negotiation for now. */
-	send_l2cap_param_urs(con, ident, NG_L2CAP_UPDATE_PARAM_ACCEPT);
+	ng_l2cap_p			 l2cap = con->l2cap;
+	ng_l2cap_param_update_req_cp	 cp;
+	u_int16_t			 result = NG_L2CAP_UPDATE_PARAM_REJECT;
+
+	NG_L2CAP_M_PULLUP(con->rx_pkt, sizeof(cp));
+	if (con->rx_pkt == NULL)
+		return (send_l2cap_param_urs(con, ident, result));
+	bcopy(mtod(con->rx_pkt, caddr_t), &cp, sizeof(cp));
 	NG_FREE_M(con->rx_pkt);
-	return 0;
+
+	cp.interval_min = le16toh(cp.interval_min);
+	cp.interval_max = le16toh(cp.interval_max);
+	cp.slave_latency = le16toh(cp.slave_latency);
+	cp.timeout_mpl = le16toh(cp.timeout_mpl);
+
+	/*
+	 * Intervals 0x0006-0x0C80 (x 1.25 ms), latency up to 0x01F3,
+	 * timeout 0x000A-0x0C80 (x 10 ms), and the timeout longer than
+	 * (1 + latency) x interval_max x 2 (7.8.18; no subrating), that is
+	 * 10 x timeout > 2.5 x (1 + latency) x interval_max.
+	 */
+	if ((con->linktype == NG_HCI_LINK_LE_PUBLIC ||
+	     con->linktype == NG_HCI_LINK_LE_RANDOM) &&
+	    cp.interval_min >= 0x0006 && cp.interval_max <= 0x0c80 &&
+	    cp.interval_min <= cp.interval_max &&
+	    cp.slave_latency <= 0x01f3 &&
+	    cp.timeout_mpl >= 0x000a && cp.timeout_mpl <= 0x0c80 &&
+	    4 * (u_int32_t)cp.timeout_mpl >
+	    (1 + (u_int32_t)cp.slave_latency) * cp.interval_max &&
+	    ng_l2cap_lp_le_con_update_req(con, &cp) == 0)
+		result = NG_L2CAP_UPDATE_PARAM_ACCEPT;
+
+	NG_L2CAP_INFO(
+"%s: %s - connection parameter update request, handle=%d, interval=%d-%d, " \
+"latency=%d, timeout=%d: %s\n",
+		__func__, NG_NODE_NAME(l2cap->node), con->con_handle,
+		cp.interval_min, cp.interval_max, cp.slave_latency,
+		cp.timeout_mpl,
+		result == NG_L2CAP_UPDATE_PARAM_ACCEPT ? "accepted" : "rejected");
+
+	return (send_l2cap_param_urs(con, ident, result));
 }
 
 static int ng_l2cap_process_cmd_urs(ng_l2cap_con_p con, uint8_t ident)

@@ -1230,3 +1230,58 @@ S2, `sys/netgraph/bluetooth`, read before changing them:
 - `hcsecd`'s "Securing the LE link ... which opened before hcsecd could
   see it" (D26) is logged at LOG_NOTICE, like the close reasons (K44),
   so that the default `syslog.conf` writes it to `/var/log/messages`.
+- **First reason seen (2026-12-20 00:29:17):** "Remote User Terminated
+  Connection (0x13)", 16 minutes after the link opened at 00:13:14: the
+  mouse ended the link itself; the link was not lost.
+
+### K45. A Peripheral's parameter requests were never applied (2026-12-20)
+
+- **L2CAP** (Core v7.0, Vol 3, Part A, §4.20, §4.21): a Peripheral asks
+  for connection parameters with L2CAP_CONNECTION_PARAMETER_UPDATE_REQ
+  (code 0x12: Interval_Min, Interval_Max, Latency, Timeout) only when
+  one side does not support the Link Layer's Connection Parameters
+  Request procedure. The Central's Host either accepts, answering
+  result 0x0000 and passing the parameters to its controller with
+  HCI_LE_Connection_Update, or rejects, result 0x0001. The fields mean
+  what they mean in LL_CONNECTION_PARAM_REQ (Vol 6, Part B, §2.4.2.16).
+- **Link Layer** (Vol 6, Part B, §5.1.7): a request to be indicated to
+  the Host while the HCI_LE_Remote_Connection_Parameter_Request event
+  is masked is rejected by the controller with Unsupported Remote
+  Feature (0x1A). `hccontrol le_enable` sets the LE event mask to 0x1f
+  (`NG_HCI_LE_EVENT_MASK_ALL`): bits 0-4, not bit 5, that event (Vol 4,
+  Part E, §7.8.1). So a device that tries the Link Layer procedure is
+  refused and falls back to L2CAP (§4.20).
+- **Before:** `ng_l2cap_process_cmd_urq` answered every request with
+  "accepted" and did nothing else ("We do not implement parameter
+  negotiation for now"), so the device believed parameters that were
+  never used; and `le_connection_update` ignores LE Connection Update
+  Complete.
+- **HCI_LE_Connection_Update** (Vol 4, Part E, §7.8.18): OCF 0x0013;
+  Connection_Handle, Connection_Interval_Min/Max (0x0006-0x0C80,
+  × 1.25 ms), Max_Latency (0x0000-0x01F3), Supervision_Timeout
+  (0x000A-0x0C80, × 10 ms), Min/Max_CE_Length. The timeout in ms shall
+  be larger than (1 + Max_Latency) × Subrate_Factor ×
+  Connection_Interval_Max × 2. Answered by Command Status, which
+  `process_le_status` already passes over.
+
+### D28. Apply parameter requests; sensible defaults for new LE links (2026-12-20)
+
+- `ng_l2cap_process_cmd_urq` checks the request against K45's ranges
+  (subrate factor 1: we do not use subrating), and the link type. If it
+  is valid, it sends the new `NGM_HCI_LP_LE_CON_UPDATE_REQ` to the HCI
+  node and answers "accepted"; otherwise "rejected". It logs the request
+  at the L2CAP node's INFO debug level.
+- The HCI node (`ng_hci_lp_le_con_update_req`, modelled on
+  `ng_hci_lp_qos_req`) sends HCI_LE_Connection_Update for an open LE
+  link on which it is Central (the role from K43).
+- New LE connections (`ng_hci_le_send_create`) ask for a 7.5-15 ms
+  interval (0x0006-0x000C), no latency, HOGP v1.2 Table 7.4's Default
+  mode, and a 2 s supervision timeout (0x00C8) instead of 18.75 ms
+  (0x000F) and 32 s (0x0C80, the maximum). 2 s is our choice: well
+  above Table 7.4's floor for Default mode ((1 + 0) × 4 × 15 ms × 2 =
+  120 ms), short enough that a lost link frees the device to reconnect
+  within seconds. A device wanting latency, to save power, asks for it.
+- Not done: answering the Link Layer procedure (unmasking bit 5 and
+  replying to the event), and recording LE Connection Update Complete.
+- Built, not installed: to be tested at a reboot, if K44's close
+  reasons point at the connection parameters.

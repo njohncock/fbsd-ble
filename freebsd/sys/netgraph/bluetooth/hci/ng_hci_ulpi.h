@@ -46,6 +46,7 @@ int  ng_hci_lp_con_ind                   (ng_hci_unit_con_p, u_int8_t *);
 int  ng_hci_lp_con_rsp                   (ng_hci_unit_p, item_p, hook_p);
 int  ng_hci_lp_discon_ind                (ng_hci_unit_con_p, int);
 int  ng_hci_lp_qos_req                   (ng_hci_unit_p, item_p, hook_p);
+int  ng_hci_lp_le_con_update_req         (ng_hci_unit_p, item_p, hook_p);
 int  ng_hci_lp_qos_cfm                   (ng_hci_unit_con_p, int);
 int  ng_hci_lp_qos_ind                   (ng_hci_unit_con_p);
 int  ng_hci_lp_enc_change                (ng_hci_unit_con_p, int);

@@ -423,6 +423,40 @@ ng_l2cap_lp_qos_req(ng_l2cap_p l2cap, u_int16_t con_handle,
 } /* ng_l2cap_lp_con_req */
 
 /*
+ * Send LP_LEConUpdateReq to the lower layer protocol, with parameters
+ * already checked and in host byte order.
+ */
+
+int
+ng_l2cap_lp_le_con_update_req(ng_l2cap_con_p con,
+    ng_l2cap_param_update_req_cp *cp)
+{
+	ng_l2cap_p			 l2cap = con->l2cap;
+	struct ng_mesg			*msg = NULL;
+	ng_hci_lp_le_con_update_req_ep	*ep = NULL;
+	int				 error = 0;
+
+	if (l2cap->hci == NULL || NG_HOOK_NOT_VALID(l2cap->hci))
+		return (ENOTCONN);
+
+	NG_MKMESSAGE(msg, NGM_HCI_COOKIE, NGM_HCI_LP_LE_CON_UPDATE_REQ,
+		sizeof(*ep), M_NOWAIT);
+	if (msg == NULL)
+		return (ENOMEM);
+
+	ep = (ng_hci_lp_le_con_update_req_ep *) (msg->data);
+	ep->con_handle = con->con_handle;
+	ep->interval_min = cp->interval_min;
+	ep->interval_max = cp->interval_max;
+	ep->latency = cp->slave_latency;
+	ep->timeout = cp->timeout_mpl;
+
+	NG_SEND_MSG_HOOK(error, l2cap->node, msg, l2cap->hci, 0);
+
+	return (error);
+} /* ng_l2cap_lp_le_con_update_req */
+
+/*
  * Process LP_QoSSetupCfm from the lower layer protocol
  */
 

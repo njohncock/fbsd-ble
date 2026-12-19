@@ -546,6 +546,22 @@ typedef struct {
 	uint8_t status;
 	uint8_t link_type; 
 }ng_hci_lp_enc_change_ep;
+
+/*
+ * LE Connection Update Request: new parameters for an LE connection on
+ * which we are Central, which the HCI node passes to the controller with
+ * HCI_LE_Connection_Update (Vol 4 Part E, 7.8.18). Upper layers send it
+ * after accepting the Peripheral's L2CAP Connection Parameter Update
+ * Request (Vol 3 Part A, 4.20). Units as in 7.8.18. Not answered.
+ */
+#define NGM_HCI_LP_LE_CON_UPDATE_REQ		11 /* Upper -> HCI */
+typedef struct {
+	u_int16_t	con_handle;	/* connection handle */
+	u_int16_t	interval_min;	/* x 1.25 ms */
+	u_int16_t	interval_max;	/* x 1.25 ms */
+	u_int16_t	latency;	/* connection events */
+	u_int16_t	timeout;	/* x 10 ms */
+} ng_hci_lp_le_con_update_req_ep;
 /**************************************************************************
  **************************************************************************
  **                    HCI node command/event parameters

@@ -1105,6 +1105,89 @@ ng_hci_lp_discon_ind(ng_hci_unit_con_p con, int reason)
 } /* ng_hci_lp_discon_ind */
 
 /*
+ * Process LP_LEConUpdateReq from the upper layer protocol: send
+ * HCI_LE_Connection_Update (Vol 4 Part E, 7.8.18) for an open LE
+ * connection on which we are Central. The parameters were checked by the
+ * upper layer; the controller checks them again.
+ */
+
+int
+ng_hci_lp_le_con_update_req(ng_hci_unit_p unit, item_p item,
+    hook_p hook __unused)
+{
+	struct le_con_update_req {
+		ng_hci_cmd_pkt_t			hdr;
+		ng_hci_le_connection_update_cp		cp;
+	} __attribute__ ((packed))	*req = NULL;
+	ng_hci_lp_le_con_update_req_ep	*ep = NULL;
+	ng_hci_unit_con_p		 con = NULL;
+	struct mbuf			*m = NULL;
+	int				 error = 0;
+
+	if ((unit->state & NG_HCI_UNIT_READY) != NG_HCI_UNIT_READY) {
+		error = ENXIO;
+		goto out;
+	}
+
+	if (NGI_MSG(item)->header.arglen != sizeof(*ep)) {
+		NG_HCI_ALERT(
+"%s: %s - invalid LP_LEConUpdateReq message size=%d\n",
+			__func__, NG_NODE_NAME(unit->node),
+			NGI_MSG(item)->header.arglen);
+
+		error = EMSGSIZE;
+		goto out;
+	}
+
+	ep = (ng_hci_lp_le_con_update_req_ep *)(NGI_MSG(item)->data);
+
+	con = ng_hci_con_by_handle(unit, ep->con_handle);
+	if (con == NULL ||
+	    (con->link_type != NG_HCI_LINK_LE_PUBLIC &&
+	     con->link_type != NG_HCI_LINK_LE_RANDOM) ||
+	    con->state != NG_HCI_CON_OPEN ||
+	    con->role != NG_HCI_ROLE_MASTER) {
+		NG_HCI_ERR(
+"%s: %s - no open LE connection as Central, handle=%d\n",
+			__func__, NG_NODE_NAME(unit->node), ep->con_handle);
+
+		error = EINVAL;
+		goto out;
+	}
+
+	MGETHDR(m, M_NOWAIT, MT_DATA);
+	if (m == NULL) {
+		error = ENOBUFS;
+		goto out;
+	}
+
+	m->m_pkthdr.len = m->m_len = sizeof(*req);
+	req = mtod(m, struct le_con_update_req *);
+	bzero(req, sizeof(*req));
+	req->hdr.type = NG_HCI_CMD_PKT;
+	req->hdr.length = sizeof(req->cp);
+	req->hdr.opcode = htole16(NG_HCI_OPCODE(NG_HCI_OGF_LE,
+			NG_HCI_OCF_LE_CONNECTION_UPDATE));
+
+	req->cp.connection_handle = htole16(con->con_handle);
+	req->cp.conn_interval_min = htole16(ep->interval_min);
+	req->cp.conn_interval_max = htole16(ep->interval_max);
+	req->cp.conn_latency = htole16(ep->latency);
+	req->cp.supervision_timeout = htole16(ep->timeout);
+	/* As for new connections (ng_hci_le_send_create) */
+	req->cp.minimum_ce_length = htole16(1);
+	req->cp.maximum_ce_length = htole16(1);
+
+	NG_BT_MBUFQ_ENQUEUE(&unit->cmdq, m);
+	if (!(unit->state & NG_HCI_UNIT_COMMAND_PENDING))
+		error = ng_hci_send_command(unit);
+out:
+	NG_FREE_ITEM(item);
+
+	return (error);
+} /* ng_hci_lp_le_con_update_req */
+
+/*
  * Process LP_QoSReq action from the upper layer protocol
  */
 
@@ -1457,10 +1540,17 @@ ng_hci_le_send_create(ng_hci_unit_p unit, ng_hci_unit_con_p con)
 		req->cp.scan_window = htole16(0x0030);
 		req->cp.filter_policy = 1;
 	}
-	req->cp.conn_interval_min = htole16(0xf);
-	req->cp.conn_interval_max = htole16(0xf);
+	/*
+	 * 7.5 to 15 ms, no latency: HOGP's Default mode (HOGP v1.2,
+	 * Table 7.4); a device asks for others with a Connection
+	 * Parameter Update Request. A lost link is noticed after 2 s
+	 * instead of the maximum, 32 s (Vol 4 Part E, 7.8.12), so the
+	 * device can connect again sooner.
+	 */
+	req->cp.conn_interval_min = htole16(0x0006);
+	req->cp.conn_interval_max = htole16(0x000c);
 	req->cp.conn_latency = htole16(0);
-	req->cp.supervision_timeout = htole16(0xc80);
+	req->cp.supervision_timeout = htole16(0x00c8);
 	req->cp.min_ce_length = htole16(1);
 	req->cp.max_ce_length = htole16(1);
 
