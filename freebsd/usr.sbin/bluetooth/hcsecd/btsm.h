@@ -151,7 +151,8 @@ struct btsm_conn	*btsm_conn_new(const struct btsm_ops *ops, void *arg,
 void		 btsm_conn_free(struct btsm_conn *c);
 int		 btsm_pair(struct btsm_conn *c);
 int		 btsm_reject(struct btsm_conn *c, uint8_t reason);
-void		 btsm_input(struct btsm_conn *c, const uint8_t *pdu, size_t len);
+void		 btsm_input(struct btsm_conn *c, const uint8_t *pdu,
+		    size_t len);
 void		 btsm_encrypted(struct btsm_conn *c, uint8_t status);
 int		 btsm_busy(const struct btsm_conn *c);
 time_t		 btsm_deadline(const struct btsm_conn *c);

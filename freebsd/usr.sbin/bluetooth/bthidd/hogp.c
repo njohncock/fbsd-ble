@@ -394,7 +394,10 @@ on_pnp(void *arg, int error, const uint8_t *v, size_t len)
 {
 	struct hogp *h = arg;
 
-	/* PnP ID (Device Information Service): source, vendor, product, version */
+	/*
+	 * PnP ID (Device Information Service): source, vendor, product,
+	 * version.
+	 */
 	if (error == 0 && len >= 7) {
 		h->info.have_pnp = 1;
 		h->info.vendor_id_source = v[0];

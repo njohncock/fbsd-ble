@@ -407,8 +407,8 @@ ng_l2cap_process_cmd_urq(ng_l2cap_con_p con, uint8_t ident)
 "latency=%d, timeout=%d: %s\n",
 		__func__, NG_NODE_NAME(l2cap->node), con->con_handle,
 		cp.interval_min, cp.interval_max, cp.slave_latency,
-		cp.timeout_mpl,
-		result == NG_L2CAP_UPDATE_PARAM_ACCEPT ? "accepted" : "rejected");
+		cp.timeout_mpl, result == NG_L2CAP_UPDATE_PARAM_ACCEPT ?
+		"accepted" : "rejected");
 
 	return (send_l2cap_param_urs(con, ident, result));
 }

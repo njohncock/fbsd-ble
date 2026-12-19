@@ -515,17 +515,18 @@ struct bthid_command	sdp_commands[] =
 {
 {
 "Scan",
-"List Bluetooth Low Energy HID devices nearby (mice, keyboards and others that\n"\
-"are advertising: wake them or put them in pairing mode first), with the\n"\
-"address to give to the query command.\n",
+"List Bluetooth Low Energy HID devices nearby (mice, keyboards and others\n"\
+"that are advertising: wake them or put them in pairing mode first), with\n"\
+"the address to give to the query command.\n",
 hid_scan
 },
 {
 "Query",
-"Query the specified device and print HID configuration entry for the device.\n"\
-"A Bluetooth Low Energy device is queried over GATT if it is found advertising,\n"\
-"other devices over SDP. The configuration entry should be appended to the\n"\
-"Bluetooth HID daemon configuration file and the daemon should be restarted.\n",
+"Query the specified device and print HID configuration entry for the\n"\
+"device. A Bluetooth Low Energy device is queried over GATT if it is found\n"\
+"advertising, other devices over SDP. The configuration entry should be\n"\
+"appended to the Bluetooth HID daemon configuration file and the daemon\n"\
+"should be restarted.\n",
 hid_query
 },
 { NULL, NULL, NULL }

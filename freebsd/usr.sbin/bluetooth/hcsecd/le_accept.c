@@ -28,11 +28,11 @@
 /*
  * LE auto-connect (design D11): the controller's Filter Accept List holds
  * the bonded LE devices that hcsecd.conf lists, and the HCI node keeps a
- * background LE Create Connection on that list (NGM_HCI_NODE_SET_LE_AUTOCONNECT),
- * so a device reconnects whenever it advertises. Checked at start, after
- * a pairing or a reload, and every LE_ACCEPT_EVERY seconds, which also
- * catches an adapter that was reset (the node then reports auto-connect
- * off, and the controller has an empty list).
+ * background LE Create Connection on that list
+ * (NGM_HCI_NODE_SET_LE_AUTOCONNECT), so a device reconnects whenever it
+ * advertises.  Checked at start, after a pairing or a reload, and every
+ * LE_ACCEPT_EVERY seconds, which also catches an adapter that was reset (the
+ * node then reports auto-connect off, and the controller has an empty list).
  *
  * A kernel without the setting answers the ioctl with an error: nothing is
  * done, and LE devices reconnect only when a program connects to them.
@@ -204,8 +204,8 @@ sync_node(int s, struct bt_devinfo const *di, void *arg)
 	    sizeof(a)) < 0) {
 		if (!unsupported_logged)
 			syslog(LOG_INFO, "'%s': no LE auto-connect in this " \
-			    "kernel; LE devices reconnect only when a program " \
-			    "connects to them", di->devname);
+			    "kernel; LE devices reconnect only when a " \
+			    "program connects to them", di->devname);
 		unsupported_logged = 1;
 		return (0);
 	}

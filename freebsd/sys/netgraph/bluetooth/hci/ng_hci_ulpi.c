@@ -1596,7 +1596,7 @@ ng_hci_le_cancel(ng_hci_unit_p unit)
 	hdr->type = NG_HCI_CMD_PKT;
 	hdr->length = 0;
 	hdr->opcode = htole16(NG_HCI_OPCODE(NG_HCI_OGF_LE,
-					NG_HCI_OCF_LE_CREATE_CONNECTION_CANCEL));
+				NG_HCI_OCF_LE_CREATE_CONNECTION_CANCEL));
 
 	NG_BT_MBUFQ_ENQUEUE(&unit->cmdq, m);
 	unit->le_background = 0;

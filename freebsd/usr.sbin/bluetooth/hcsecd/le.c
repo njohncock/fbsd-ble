@@ -39,8 +39,9 @@
  * The default entry (00:00:00:00:00:00) does not apply to LE devices
  * (D17).  Links that were already open when hcsecd started, or that it
  * left alone before a reload, are found in each node's connection list
- * and handled the same way (le_open_links(), K43).  Section numbers below are those of Bluetooth Core v7.0, Vol 3,
- * Part H, unless another part is named.
+ * and handled the same way (le_open_links(), K43).  Section numbers
+ * below are those of Bluetooth Core v7.0, Vol 3, Part H, unless another
+ * part is named.
  */
 
 #include <sys/param.h>

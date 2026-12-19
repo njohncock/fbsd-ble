@@ -263,7 +263,8 @@ ATF_TC_BODY(key_conversion, tc)
 
 	hex(lk, 16, "05040302 01000908 07060504 03020100");
 	hex(salt, 16, "00000000 00000000 00000000 746D7032");
-	ATF_REQUIRE(btsm_h7(salt, lk, ik) == 0);			/* CT2 = 1 */
+	/* CT2 = 1 */
+	ATF_REQUIRE(btsm_h7(salt, lk, ik) == 0);
 	ATF_REQUIRE(btsm_h6(ik, BTSM_KEYID_BRLE, out) == 0);
 	CHECK(out, "e85e09eb 5eccb3e2 69418a13 3211bc79", 16);
 	ATF_REQUIRE(btsm_h6(lk, BTSM_KEYID_TMP2, ik) == 0);	/* CT2 = 0 */
@@ -290,22 +291,36 @@ static const struct {
 	const char	*dhkey;
 } p256_sets[] = {
 	{
-	"3f49f6d4 a3c55f38 74c9b3e3 d2103f50 4aff607b eb40b799 5899b8a6 cd3c1abd",
-	"55188b3d 32f6bb9a 900afcfb eed4e72a 59cb9ac2 f19d7cfb 6b4fdd49 f47fc5fd",
-	"20b003d2 f297be2c 5e2c83a7 e9f9a5b9 eff49111 acf4fddb cc030148 0e359de6",
-	"dc809c49 652aeb6d 63329abf 5a52155c 766345c2 8fed3024 741c8ed0 1589d28b",
-	"1ea1f0f0 1faf1d96 09592284 f19e4c00 47b58afd 8615a69f 559077b2 2faaa190",
-	"4c55f33e 429dad37 7356703a 9ab85160 472d1130 e28e3676 5f89aff9 15b1214a",
-	"ec0234a3 57c8ad05 341010a6 0a397d9b 99796b13 b4f866f1 868d34f3 73bfa698",
+	"3f49f6d4 a3c55f38 74c9b3e3 d2103f50 "
+	    "4aff607b eb40b799 5899b8a6 cd3c1abd",
+	"55188b3d 32f6bb9a 900afcfb eed4e72a "
+	    "59cb9ac2 f19d7cfb 6b4fdd49 f47fc5fd",
+	"20b003d2 f297be2c 5e2c83a7 e9f9a5b9 "
+	    "eff49111 acf4fddb cc030148 0e359de6",
+	"dc809c49 652aeb6d 63329abf 5a52155c "
+	    "766345c2 8fed3024 741c8ed0 1589d28b",
+	"1ea1f0f0 1faf1d96 09592284 f19e4c00 "
+	    "47b58afd 8615a69f 559077b2 2faaa190",
+	"4c55f33e 429dad37 7356703a 9ab85160 "
+	    "472d1130 e28e3676 5f89aff9 15b1214a",
+	"ec0234a3 57c8ad05 341010a6 0a397d9b "
+	    "99796b13 b4f866f1 868d34f3 73bfa698",
 	},
 	{
-	"06a51669 3c9aa31a 6084545d 0c5db641 b48572b9 7203ddff b7ac73f7 d0457663",
-	"529aa067 0d72cd64 97502ed4 73502b03 7e8803b5 c60829a5 a3caa219 505530ba",
-	"2c31a47b 5779809e f44cb5ea af5c3e43 d5f8faad 4a8794cb 987e9b03 745c78dd",
-	"91951218 3898dfbe cd52e240 8e43871f d0211091 17bd3ed4 eaf84377 43715d4f",
-	"f465e43f f23d3f1b 9dc7dfc0 4da87581 84dbc966 204796ec cf0d6cf5 e16500cc",
-	"0201d048 bcbbd899 eeefc424 164e33c2 01c2b010 ca6b4d43 a8a155ca d8ecb279",
-	"ab85843a 2f6d883f 62e5684b 38e30733 5fe6e194 5ecd1960 4105c6f2 3221eb69",
+	"06a51669 3c9aa31a 6084545d 0c5db641 "
+	    "b48572b9 7203ddff b7ac73f7 d0457663",
+	"529aa067 0d72cd64 97502ed4 73502b03 "
+	    "7e8803b5 c60829a5 a3caa219 505530ba",
+	"2c31a47b 5779809e f44cb5ea af5c3e43 "
+	    "d5f8faad 4a8794cb 987e9b03 745c78dd",
+	"91951218 3898dfbe cd52e240 8e43871f "
+	    "d0211091 17bd3ed4 eaf84377 43715d4f",
+	"f465e43f f23d3f1b 9dc7dfc0 4da87581 "
+	    "84dbc966 204796ec cf0d6cf5 e16500cc",
+	"0201d048 bcbbd899 eeefc424 164e33c2 "
+	    "01c2b010 ca6b4d43 a8a155ca d8ecb279",
+	"ab85843a 2f6d883f 62e5684b 38e30733 "
+	    "5fe6e194 5ecd1960 4105c6f2 3221eb69",
 	},
 };
 

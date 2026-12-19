@@ -52,7 +52,7 @@ struct bthid_server
 	int32_t				 uinput; /* enable evdev support */
 	fd_set				 rfdset; /* read descriptor set */
 	fd_set				 wfdset; /* write descriptor set */
-	int32_t				 le_events; /* LE connections (raw HCI) */
+	int32_t				 le_events; /* LE links, raw HCI */
 	LIST_HEAD(, bthid_session)	 sessions;
 };
 
@@ -80,7 +80,7 @@ struct bthid_session
 	bitstr_t			*keys2;	/* keys map (old) */
 	int32_t				 le;	/* LE: intr is ATT */
 	int32_t				 le_error; /* LE: close it */
-	time_t				 le_link; /* LE: link seen open, W4INTR */
+	time_t				 le_link; /* LE: link open, W4INTR */
 	struct gatt_client		*gatt;	/* LE: GATT client */
 	struct hogp			*hogp;	/* LE: HID over GATT */
 	LIST_ENTRY(bthid_session)	 next;	/* link to next */
@@ -109,7 +109,8 @@ int32_t		hid_interrupt    (bthid_session_p s, uint8_t *data, int32_t len);
 
 int32_t		le_connect       (bthid_session_p s, hid_device_p const d);
 int32_t		le_connected     (bthid_session_p s);
-int32_t		le_input         (bthid_session_p s, uint8_t *data, int32_t len);
+int32_t		le_input         (bthid_session_p s, uint8_t *data,
+				  int32_t len);
 int32_t		le_output        (bthid_session_p s, const uint8_t *data,
 				  size_t len);
 void		le_timers        (bthid_server_p srv);

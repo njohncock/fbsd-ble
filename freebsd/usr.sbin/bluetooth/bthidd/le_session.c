@@ -326,7 +326,8 @@ le_events_open(void)
 void
 le_events_read(bthid_server_p srv)
 {
-	uint8_t			 buf[sizeof(ng_hci_event_pkt_t) + NG_HCI_EVENT_PKT_SIZE];
+	uint8_t			 buf[sizeof(ng_hci_event_pkt_t) +
+				     NG_HCI_EVENT_PKT_SIZE];
 	ng_hci_event_pkt_t	*ev = (ng_hci_event_pkt_t *)buf;
 	const uint8_t		*p = buf + sizeof(*ev);
 	bdaddr_t		 bdaddr;

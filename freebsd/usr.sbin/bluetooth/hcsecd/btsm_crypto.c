@@ -335,7 +335,8 @@ btsm_f6(const uint8_t w[BTSM_KEY_SIZE], const uint8_t n1[BTSM_KEY_SIZE],
     uint8_t a2t, const uint8_t a2[BTSM_ADDR_SIZE],
     uint8_t check[BTSM_KEY_SIZE])
 {
-	uint8_t m[3 * BTSM_KEY_SIZE + BTSM_IOCAP_SIZE + 2 * (1 + BTSM_ADDR_SIZE)];
+	uint8_t m[3 * BTSM_KEY_SIZE + BTSM_IOCAP_SIZE +
+	    2 * (1 + BTSM_ADDR_SIZE)];
 	uint8_t *p;
 
 	p = put_rev(m, n1, BTSM_KEY_SIZE);

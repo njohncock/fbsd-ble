@@ -607,7 +607,8 @@ kbd_status_changed(bthid_session_p s, uint8_t *data, int32_t len)
 		if (s->le)
 			le_output(s, data, (report_id != NO_REPORT_ID) ? 3 : 2);
 		else
-			write(s->intr, data, (report_id != NO_REPORT_ID) ? 3 : 2);
+			write(s->intr, data,
+			    (report_id != NO_REPORT_ID) ? 3 : 2);
 	}
 
 	if (found && s->srv->uinput && hid_device->keyboard)

@@ -91,11 +91,12 @@ int	btsm_s1(const uint8_t k[BTSM_KEY_SIZE], const uint8_t r1[BTSM_KEY_SIZE],
 	    const uint8_t r2[BTSM_KEY_SIZE], uint8_t stk[BTSM_KEY_SIZE]);
 
 /* LE Secure Connections (Sections 2.2.6 to 2.2.11) */
-int	btsm_f4(const uint8_t u[BTSM_P256_SIZE], const uint8_t v[BTSM_P256_SIZE],
-	    const uint8_t x[BTSM_KEY_SIZE], uint8_t z,
+int	btsm_f4(const uint8_t u[BTSM_P256_SIZE],
+	    const uint8_t v[BTSM_P256_SIZE], const uint8_t x[BTSM_KEY_SIZE],
+	    uint8_t z,
 	    uint8_t confirm[BTSM_KEY_SIZE]);
-int	btsm_f5(const uint8_t w[BTSM_P256_SIZE], const uint8_t n1[BTSM_KEY_SIZE],
-	    const uint8_t n2[BTSM_KEY_SIZE],
+int	btsm_f5(const uint8_t w[BTSM_P256_SIZE],
+	    const uint8_t n1[BTSM_KEY_SIZE], const uint8_t n2[BTSM_KEY_SIZE],
 	    uint8_t a1t, const uint8_t a1[BTSM_ADDR_SIZE],
 	    uint8_t a2t, const uint8_t a2[BTSM_ADDR_SIZE],
 	    uint8_t mackey[BTSM_KEY_SIZE], uint8_t ltk[BTSM_KEY_SIZE]);
@@ -105,12 +106,14 @@ int	btsm_f6(const uint8_t w[BTSM_KEY_SIZE], const uint8_t n1[BTSM_KEY_SIZE],
 	    uint8_t a1t, const uint8_t a1[BTSM_ADDR_SIZE],
 	    uint8_t a2t, const uint8_t a2[BTSM_ADDR_SIZE],
 	    uint8_t check[BTSM_KEY_SIZE]);
-int	btsm_g2(const uint8_t u[BTSM_P256_SIZE], const uint8_t v[BTSM_P256_SIZE],
-	    const uint8_t x[BTSM_KEY_SIZE], const uint8_t y[BTSM_KEY_SIZE],
+int	btsm_g2(const uint8_t u[BTSM_P256_SIZE],
+	    const uint8_t v[BTSM_P256_SIZE], const uint8_t x[BTSM_KEY_SIZE],
+	    const uint8_t y[BTSM_KEY_SIZE],
 	    uint32_t *value);
 int	btsm_h6(const uint8_t w[BTSM_KEY_SIZE], uint32_t keyid,
 	    uint8_t out[BTSM_KEY_SIZE]);
-int	btsm_h7(const uint8_t salt[BTSM_KEY_SIZE], const uint8_t w[BTSM_KEY_SIZE],
+int	btsm_h7(const uint8_t salt[BTSM_KEY_SIZE],
+	    const uint8_t w[BTSM_KEY_SIZE],
 	    uint8_t out[BTSM_KEY_SIZE]);
 
 /*

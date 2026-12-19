@@ -550,7 +550,8 @@ got_confirm(struct btsm_conn *c, const uint8_t *pdu)
 static void
 legacy_got_random(struct btsm_conn *c, const uint8_t *pdu)
 {
-	uint8_t srand[BTSM_KEY_SIZE], confirm[BTSM_KEY_SIZE], stk[BTSM_KEY_SIZE];
+	uint8_t srand[BTSM_KEY_SIZE], confirm[BTSM_KEY_SIZE];
+	uint8_t stk[BTSM_KEY_SIZE];
 
 	memcpy(srand, &pdu[1], BTSM_KEY_SIZE);
 	if (btsm_c1(c->tk, srand, c->preq, c->pres, c->iat, c->ia, c->rat,
