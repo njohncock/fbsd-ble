@@ -1062,3 +1062,19 @@ S2, `sys/netgraph/bluetooth`, read before changing them:
   without the setting (the GET ioctl fails) both daemons behave as before.
 - Upstreaming will need `ng_hci(4)` to list the two messages, and
   `ng_btsocket(4)` the ioctls; not imported here.
+- **Review for use after free, overruns and endless waits** (same day,
+  before any hardware run) found no use after free or overrun, and four
+  waits, now fixed: an LE Connection Complete event that could not be
+  read left the node believing an initiation pending, so every later LE
+  request waited and timed out (the flags are now cleared first); more
+  generally, a Command Disallowed answer to our cancel now ends an
+  initiation the node still believed pending, unless an LE Create
+  Connection is still queued; a background connection the controller
+  fails (other than cancelled) or refuses switches auto-connect off
+  instead of being retried at once, which could loop, and `hcsecd`'s
+  periodic check switches it on again; `hcsecd` stops a list update at
+  the first command the controller does not answer (2 s), instead of
+  trying each entry, and times its checks by the monotonic clock.
+- `ng_btsocket` cannot be unloaded (its `MOD_UNLOAD` answers EBUSY), so
+  its new ioctls need a reboot to test; `ng_hci` and `ng_l2cap` can be
+  swapped once the adapter's nodes are shut down.

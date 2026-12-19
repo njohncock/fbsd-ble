@@ -474,23 +474,42 @@ static int le_connection_complete(ng_hci_unit_p unit, struct mbuf *event)
 
 	ng_hci_le_connection_complete_ep	*ep = NULL;
 	ng_hci_unit_con_p	 con = NULL;
-	int link_type;
+	int link_type, background;
 	uint8_t uclass[3] = {0,0,0};//dummy uclass
 
+	/*
+	 * Whatever initiated it, the controller's pending LE Create
+	 * Connection has ended (Vol 4 Part E, 7.8.12, 7.8.13), even if this
+	 * event cannot be read.
+	 */
+	background = unit->le_initiating && unit->le_background;
+	unit->le_initiating = 0;
+	unit->le_background = 0;
+
 	NG_HCI_M_PULLUP(event, sizeof(*ep));
-	if (event == NULL)
+	if (event == NULL) {
+		ng_hci_le_initiate(unit, 0);
 		return (ENOBUFS);
+	}
 
 	ep = mtod(event, ng_hci_le_connection_complete_ep *);
 	link_type = (ep->address_type)? NG_HCI_LINK_LE_RANDOM :
 	  NG_HCI_LINK_LE_PUBLIC;
 
 	/*
-	 * Whatever initiated it, the controller's pending LE Create
-	 * Connection has ended (Vol 4 Part E, 7.8.12, 7.8.13).
+	 * The background connection failed (other than by our cancel):
+	 * switch auto-connect off rather than retry at once, which a
+	 * controller failing the same way again would turn into a loop.
+	 * The user space that set it (hcsecd) sets it again on its next
+	 * check.
 	 */
-	unit->le_initiating = 0;
-	unit->le_background = 0;
+	if (background && ep->status != 0 &&
+	    ep->status != NG_HCI_ERR_UNKNOWN_CON_ID) {
+		NG_HCI_WARN(
+"%s: %s - LE auto-connect failed, status=%#x; switched off\n",
+			__func__, NG_NODE_NAME(unit->node), ep->status);
+		unit->le_autoconnect = 0;
+	}
 
 	/*
 	 * Find the first connection descriptor that matches the following:

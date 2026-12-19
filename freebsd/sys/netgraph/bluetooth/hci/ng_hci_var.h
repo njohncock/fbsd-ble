@@ -173,6 +173,10 @@ typedef struct ng_hci_unit {
 } ng_hci_unit_t;
 typedef ng_hci_unit_t *			ng_hci_unit_p;
 
+/* Controller error codes used here (Vol 1, Part F) */
+#define NG_HCI_ERR_UNKNOWN_CON_ID		0x02
+#define NG_HCI_ERR_CMD_DISALLOWED		0x0c
+
 /* 
  * Unit connection descriptor
  */

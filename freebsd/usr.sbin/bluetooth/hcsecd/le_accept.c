@@ -75,7 +75,16 @@ static struct {
 } programmed[LE_ACCEPT_NODES];
 
 static int	unsupported_logged;
-static time_t	next_check;
+static time_t	next_check;		/* monotonic */
+
+static time_t
+mono_seconds(void)
+{
+	struct timespec ts;
+
+	clock_gettime(CLOCK_MONOTONIC, &ts);
+	return (ts.tv_sec);
+}
 
 static int
 entry_cmp(const void *a, const void *b)
@@ -101,7 +110,11 @@ add_key(const struct le_key *k, void *arg)
 	set->n++;
 }
 
-/* An LE command that only returns a status, retried while disallowed. */
+/*
+ * An LE command that only returns a status, retried while disallowed.
+ * Returns 0, -1 if the controller refused it, or -2 if it did not answer
+ * (then the caller stops: the next check tries again).
+ */
 static int
 le_cmd(int s, const char *node, uint16_t ocf, void *cp, size_t clen)
 {
@@ -116,10 +129,10 @@ le_cmd(int s, const char *node, uint16_t ocf, void *cp, size_t clen)
 		r.clen = clen;
 		r.rparam = &status;
 		r.rlen = sizeof(status);
-		if (bt_devreq(s, &r, 5) < 0) {
+		if (bt_devreq(s, &r, 2) < 0) {
 			syslog(LOG_ERR, "Could not send LE command %#x to " \
 			    "'%s'. %s (%d)", ocf, node, strerror(errno), errno);
-			return (-1);
+			return (-2);
 		}
 		/*
 		 * Command Disallowed (0x0c) while the background connection
@@ -202,10 +215,14 @@ sync_node(int s, struct bt_devinfo const *di, void *arg)
 		memset(&cp, 0, sizeof(cp));
 		cp.address_type = want->e[i].type;
 		bdaddr_copy(&cp.address, &want->e[i].bdaddr);
-		if (le_cmd(s, di->devname,
-		    NG_HCI_OCF_LE_ADD_DEVICE_TO_WHITE_LIST,
-		    &cp, sizeof(cp)) == 0)
+		switch (le_cmd(s, di->devname,
+		    NG_HCI_OCF_LE_ADD_DEVICE_TO_WHITE_LIST, &cp, sizeof(cp))) {
+		case 0:
 			added++;
+			break;
+		case -2:
+			return (0);	/* no answer: leave it off */
+		}
 	}
 	if (added > 0 && set_autoconnect(s, 1) < 0) {
 		syslog(LOG_ERR, "Could not switch on LE auto-connect on " \
@@ -232,7 +249,7 @@ le_accept_sync(void)
 	le_key_foreach(add_key, &want);
 	qsort(want.e, want.n, sizeof(want.e[0]), entry_cmp);
 	bt_devenum(sync_node, &want);
-	next_check = time(NULL) + LE_ACCEPT_EVERY;
+	next_check = mono_seconds() + LE_ACCEPT_EVERY;
 }
 
 static int
@@ -261,7 +278,7 @@ le_accept_off(void)
 int
 le_accept_due(void)
 {
-	time_t now = time(NULL);
+	time_t now = mono_seconds();
 
 	return (next_check <= now ? 0 : (int)(next_check - now));
 }

@@ -1474,6 +1474,22 @@ ng_hci_le_send_create(ng_hci_unit_p unit, ng_hci_unit_con_p con)
 	return (0);
 } /* ng_hci_le_send_create */
 
+/* Whether an LE Create Connection waits in the command queue, not yet sent. */
+int
+ng_hci_le_create_queued(ng_hci_unit_p unit)
+{
+	struct mbuf	*m;
+
+	for (m = unit->cmdq.head; m != NULL; m = m->m_nextpkt)
+		if (m->m_len >= sizeof(ng_hci_cmd_pkt_t) &&
+		    mtod(m, ng_hci_cmd_pkt_t *)->opcode ==
+		    htole16(NG_HCI_OPCODE(NG_HCI_OGF_LE,
+		    NG_HCI_OCF_LE_CREATE_CONNECTION)))
+			return (1);
+
+	return (0);
+} /* ng_hci_le_create_queued */
+
 /* Queue LE Create Connection Cancel for the pending initiation. */
 void
 ng_hci_le_cancel(ng_hci_unit_p unit)

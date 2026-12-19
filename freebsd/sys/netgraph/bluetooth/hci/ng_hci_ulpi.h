@@ -55,5 +55,6 @@ int  ng_hci_le_set_autoconnect           (ng_hci_unit_p, int);
 void ng_hci_le_initiate                  (ng_hci_unit_p, int);
 void ng_hci_le_reset                     (ng_hci_unit_p);
 void ng_hci_le_cancel                    (ng_hci_unit_p);
+int  ng_hci_le_create_queued             (ng_hci_unit_p);
 
 #endif /* ndef _NETGRAPH_HCI_ULPI_H_ */

@@ -250,6 +250,24 @@ ng_hci_process_command_complete(ng_hci_unit_p unit, struct mbuf *e)
 			NG_HCI_OGF(ep->opcode), NG_HCI_OCF(ep->opcode), 
 			*mtod(e, u_int8_t *));
 
+		/*
+		 * LE Create Connection Cancel with nothing to cancel
+		 * (Command Disallowed, Vol 4 Part E, 7.8.13): no initiation
+		 * is pending, whatever the node thought. Its LE Connection
+		 * Complete event came first, or was lost; either way the
+		 * next may start, rather than requests waiting for an event
+		 * that will not come.
+		 */
+		if (NG_HCI_OGF(ep->opcode) == NG_HCI_OGF_LE &&
+		    NG_HCI_OCF(ep->opcode) ==
+		    NG_HCI_OCF_LE_CREATE_CONNECTION_CANCEL &&
+		    *mtod(e, u_int8_t *) == NG_HCI_ERR_CMD_DISALLOWED &&
+		    unit->le_initiating && !ng_hci_le_create_queued(unit)) {
+			unit->le_initiating = 0;
+			unit->le_background = 0;
+			ng_hci_le_initiate(unit, 1);
+		}
+
 		NG_FREE_M(cp);
 		NG_FREE_M(e);
 	}
@@ -903,10 +921,12 @@ le_create_connection_refused(ng_hci_unit_p unit, int status,
 		__func__, NG_NODE_NAME(unit->node), status, cp->filter_policy);
 
 	if (cp->filter_policy != 0) {
+		/* As in le_connection_complete(): off, not retried at once. */
 		if (unit->le_initiating && unit->le_background) {
 			unit->le_initiating = 0;
 			unit->le_background = 0;
 		}
+		unit->le_autoconnect = 0;
 		return;
 	}
 
