@@ -9,3 +9,4 @@ refs/
 *.pieo
 Kyuafile
 freebsd/**/tests/*_test
+obj/
