@@ -181,10 +181,23 @@ power loss loses pairings made since; LE keys do not repeat that.
 
 A device that uses resolvable private addresses distributes its IRK and
 identity address (§3.6.4, §3.6.5); the host recognises it again with
-the ah function (§2.2.2; Vol 3 Part C §10.8.2.3), in software or by
-loading the controller's resolving list. The test mouse changes an address
-it calls public (K10), which matches neither case: whether it keeps one
-address once bonded is to be tested in M2, and recorded.
+the ah function (§2.2.2; Vol 3 Part C §10.8.2.3).
+
+**D12. Resolve addresses in the controller, with software as the
+fallback.** `hcsecd` loads each bonded device's identity address and IRK
+into the controller's resolving list and enables address resolution
+(Vol 4 Part E, the resolving list commands; the AX201 supports LL Privacy,
+K15). The controller then resolves a returning device's private address
+itself and applies the Filter Accept List to its identity address (Vol 6
+Part B §4.7), which is what reconnection (D11) needs. Controllers without
+LL Privacy fall back to resolving in software with ah, from advertising
+reports, and connecting to the current address.
+
+The test mouse changed an address it calls public while unbonded (K10).
+It has a switch for two Bluetooth channels and a 2.4 GHz receiver (K20),
+which suggests one stable address per channel once bonded, with a new one
+each time a channel enters pairing mode. To confirm in M2: pair, then
+sleep, wake and switch channels, and record the addresses.
 
 ## 6. The GATT client
 
@@ -222,30 +235,52 @@ Existing files and keywords keep their meaning; LE adds optional ones.
 After bonding, a HOGP device reconnects by advertising: one that sets
 NormallyConnectable in HID Information "shall be in the GAP Undirected
 Connectable Mode whenever it is not connected to any HID Host" (S5
-§3.1.7; Appendix A describes the connection behaviour). The host must be ready to
-connect when it does:
+§3.1.7; Appendix A describes the connection behaviour). The host must be
+ready to connect when it does.
 
-- **First version:** `bthidd` keeps an ATT connect pending for one bonded
-  device at a time and retries, which needs the kernel fixes K8 and K9
-  (a timed-out or refused LE connection must not wedge the controller).
-- **Then:** the controller's Filter Accept List with LE Create Connection
-  filter policy 1 (Vol 4 Part E §7.8.12), so any bonded device that
-  advertises is connected at once. This needs a way for user space to ask
-  the kernel for such a connection, a kernel change to design in M5.
+**D11. Let the controller reconnect: a background connection on the
+Filter Accept List, kept by the kernel.**
 
-Scanning is shared: a `bthidd` background scan and an interactive scan
-(`hccontrol le_scan`, for example) use the same controller, which allows
-one scan at a time. To be handled in M5.
+- The HCI node keeps one LE Create Connection pending with the initiator
+  filter policy set to the Filter Accept List (Vol 4 Part E §7.8.12; Vol 6
+  Part B §4.3.4) whenever the list is not empty. The controller then
+  connects to whichever bonded device advertises first, with no scanning
+  and no work in the host until it does.
+- User space says which devices belong there: `hcsecd` adds a device when
+  it bonds and removes it when it is forgotten (HCI LE Add/Remove Device
+  To/From Filter Accept List, which `hccontrol` already sends as
+  `le_add_device_to_white_list`). With D12, entries are identity
+  addresses.
+- The kernel owns the pending command because it alone sees every
+  connection request: before an LE connection asked for by a socket it
+  cancels the background one (HCI_LE_Create_Connection_Cancel), and it
+  re-arms it after any LE connection completes or fails. Without that,
+  the background connection would refuse every other LE connection with
+  Command Disallowed (K8).
+- A connection made this way arrives as one the kernel did not request,
+  the case `le_connection_complete()` already handles by announcing it to
+  L2CAP; that path needs the fix K19 first. `hcsecd` sees the LE
+  Connection Complete and starts encryption (D5); `bthidd` sees it too and
+  opens its ATT socket on the now-existing connection (D6).
+- The kernel's part is switched on by a node setting (a netgraph control
+  message, like the other `ng_hci` settings), off by default, so nothing
+  changes for users who do not use LE devices.
+
+No reconnection scan means no conflict with interactive scans: `hccontrol
+le_scan` and other scans run while the background connection waits. The
+AX201 reports every LE state combination as supported (K20), and a scan
+worked during a pending connection in M0. Controllers that cannot scan
+while initiating would need the kernel to pause the background connection
+during a scan; that is left until such a controller is seen.
 
 ## 9. Open questions
 
 1. The pairing client (D8): a new small program, or `hccontrol` subcommands
    (`hccontrol` today talks only HCI, not to daemons)?
-2. Where the LE scan for reconnection runs, and how it shares the
-   controller with interactive scans.
-3. Whether to use the controller's resolving list (LL Privacy) or resolve
-   addresses in software.
-4. The test mouse's address behaviour after bonding (K10).
+2. The test mouse's address behaviour after bonding (K10, K20); test in M2.
+
+Decided since the first draft: reconnection (D11) and address resolution
+(D12).
 
 ## 10. Kernel changes, each its own reviewable patch
 
@@ -254,7 +289,9 @@ one scan at a time. To be handled in M5.
 - K8: send HCI_LE_Create_Connection_Cancel when an LE connection times out.
 - K9: fail an LE connection at once when the controller refuses the
   command.
-- Later (section 8): a Filter Accept List connection mode.
+- K19: accept an LE connection the kernel did not request (L2CAP answers
+  with the right link type), needed by D11.
+- D11: the background Filter Accept List connection, owned by `ng_hci`.
 
 ## 11. Milestones after this design
 
@@ -265,4 +302,4 @@ one scan at a time. To be handled in M5.
   read HID Information.
 - **M3:** the GATT client in `bthidd` with its cache.
 - **M4:** HOGP report delivery into `hid.c`; Passkey Entry for keyboards.
-- **M5:** automatic reconnection, scanning, manual pages, upstreaming.
+- **M5:** automatic reconnection (D11, D12), manual pages, upstreaming.

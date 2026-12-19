@@ -326,3 +326,43 @@ libcrypto, LE pairing disabled in `WITHOUT_OPENSSL` builds; **D8** a
 UNIX-domain socket on `hcsecd` for pairing requests and passkey display;
 **D9** LE keys in `/var/db/hcsecd.le.keys`, written on change; **D10** a
 minimal GATT client inside `bthidd` first. Status: draft, for review.
+
+### K19. An LE connection the kernel did not request does not reach L2CAP (2026-12-19)
+
+S2: `le_connection_complete()` in `hci/ng_hci_evnt.c` handles an LE
+connection with no pending request ("most likely … LE_Create_Connection
+command from the RAW hook") by sending LP_ConnectInd upward.
+`ng_l2cap_lp_con_ind()` in `l2cap/ng_l2cap_llpi.c` creates the connection
+and answers with LP_ConnectRsp whose `link_type` is hard-coded to
+`NG_HCI_LINK_ACL`, not the LE type it was given. Seen on hardware in M0:
+after `hccontrol le_connect`, `ng_l2cap` logged "unexpected ACL data
+packet. Connection does not exist, con_handle=2048". Exactly how the
+mismatch loses the connection is to be traced when fixing it.
+
+### K20. The adapter can scan while initiating; the mouse has three channels (2026-12-19)
+
+`hccontrol le_read_supported_states` on the AX201 returns 0x3ffffffffff:
+all 42 bits of the supported-states table (S1, Vol 4, Part E, §7.8.27),
+which includes the scanning states combined with the Initiating state.
+Observed in M0: an LE scan found the mouse while an LE connection was
+pending. Reported by the user: the test mouse has a switch for two
+Bluetooth channels and a 2.4 GHz receiver.
+
+### K21. The controller can reconnect bonded devices by itself (2026-12-19)
+
+S1, Vol 6, Part B, §4.3.4: an initiator filter policy makes the Link
+Layer "process connectable advertising PDUs from all devices in the
+Filter Accept List". §4.7: the resolving list holds peer IRKs with their
+Identity Address; "the Filter Accept List and filter policies set by the
+Host are applied to the associated Identity Address once the Resolvable
+Private Address has been resolved", which "allows the Host to configure
+the Link Layer to act on a request without awakening the Host".
+
+### D11, D12. Reconnection and address resolution (2026-12-19)
+
+From K8, K15, K19, K20 and K21, in `docs/design.md` sections 5 and 8.
+**D11**: the kernel's HCI node keeps a background LE connection pending on
+the Filter Accept List, cancelling it around socket-requested connections
+and re-arming it afterwards; `hcsecd` maintains the list; no reconnection
+scan. **D12**: address resolution in the controller's resolving list,
+loaded by `hcsecd`, with software resolution (ah) as the fallback.
