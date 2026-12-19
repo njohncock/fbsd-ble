@@ -32,6 +32,36 @@ So it is an LE-only HOGP mouse: the right first target.
   connects (Handle 2048, Role Master, interval 93.75 ms), and
   `hccontrol disconnect 2048` ends it (reason 0x16, terminated by local host).
 
+- **ATT over LE, from user space.** `tools/attprobe ADDRESS` opens an L2CAP
+  socket on the ATT fixed channel; the kernel makes the LE connection. MTU
+  exchange and GATT discovery work without pairing. The mouse's database:
+
+      0x0001-0x0007  0x1800 GAP
+          0x0003  0x2a00 Device Name                  read write
+          0x0005  0x2a01 Appearance                   read
+          0x0007  0x2a04 Peripheral Preferred Conn.   read
+      0x0008-0x000b  0x1801 GATT
+          0x000a  0x2a05 Service Changed              indicate
+      0x000c-0x0010  0x180a Device Information
+          0x000e  0x2a29 Manufacturer Name String     read
+          0x0010  0x2a50 PnP ID                       read
+      0x0011-0x002d  0x1812 Human Interface Device
+          0x0013  0x2a4e Protocol Mode                read write-no-rsp
+          0x0015  0x2a4d Report                       read notify
+          0x0019  0x2a4d Report                       read write notify
+          0x001d  0x2a4d Report                       read notify
+          0x0021  0x2a4d Report                       read notify
+          0x0025  0x2a4d Report                       read write-no-rsp write
+          0x0028  0x2a4b Report Map                   read
+          0x002a  0x2a33 Boot Mouse Input Report      read write notify
+          0x002d  0x2a4a HID Information              read
+      0x002e-0x0033  0x180f Battery
+          0x0030  0x2a19 Battery Level                read notify
+          0x0033  0x2a4c HID Control Point            write-no-rsp
+
+  (Value handles shown. The HID Control Point sits in the Battery
+  service's handle range as the mouse reports it, not in the HID service.)
+
 ## Bugs found
 
 1. **`ng_hci_le_connection_complete_ep` has the wrong layout** (PROVENANCE.md,
@@ -39,10 +69,21 @@ So it is an LE-only HOGP mouse: the right first target.
    and "Master clock accuracy: Unknown accuracy" for a connection asked
    for with a 32 s timeout.
 2. **`hccontrol read_connection_list` calls an LE link "SCO"** (K6).
+3. **A timed-out LE connection is never cancelled in the controller** (K8),
+   and **a refused LE connection is not reported** (K9). Together: one
+   attempt to an address the device has stopped using leaves the adapter
+   refusing every later LE connection, each failing only after 60 s.
+   `tools/lecancel ubt0hci` (sends HCI_LE_Create_Connection_Cancel)
+   clears it.
+
+## The test mouse changes address
+
+`13:08:ac:00:00:8a`, then `…:8f`, `…:3b`, `…:02:02`, all "public", as it
+slept and woke (K10). Look it up by name ("KM BT5.0") before each test.
 
 ## Not yet tested
 
-- Opening an L2CAP socket on the ATT fixed channel (CID 0x0004) to the
-  mouse and running GATT discovery: needs a small test program.
+- Reading the HID values (Report Map, Reports) and whether they need an
+  encrypted link.
 - Anything needing security: the mouse's HID reports are expected to need
   an encrypted link, so pairing (SMP) is the next blocker (ROADMAP.md, M2).

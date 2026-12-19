@@ -1,0 +1,7 @@
+attprobe
+*.o
+*.pieo
+*.full
+*.debug
+*.gz
+.depend*

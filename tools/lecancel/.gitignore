@@ -1,0 +1,7 @@
+lecancel
+*.o
+*.pieo
+*.full
+*.debug
+*.gz
+.depend*

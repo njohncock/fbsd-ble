@@ -192,3 +192,48 @@ From its advertising data, decoded with S5b (Assigned Numbers §2.3 AD
 types, §2.6 Appearance Values: 0x03C2 Mouse, §3.4: 0x1812 Human
 Interface Device Service): an LE-only HOGP mouse, "KM BT5.0",
 `13:08:ac:00:00:8a`, public address. Details in docs/baseline.md.
+
+### K8. An LE connection timeout is not cancelled in the controller (2026-12-19)
+
+S2: `ng_hci_lp_le_con_req()` (`hci/ng_hci_ulpi.c`) sends
+HCI_LE_Create_Connection and arms the connection timeout
+(`net.bluetooth.hci.connection_timeout`, 60 s here).
+`ng_hci_process_con_timeout()` then sends LP_ConnectCfm with an error and
+frees the connection, but sends no HCI_LE_Create_Connection_Cancel. S1,
+Core v7.0, Vol 4, Part E, §7.8.12–13: a Create Connection stays pending in
+the controller until it completes or is cancelled, and while one is
+pending another is refused with Command Disallowed (0x0C). Seen on
+hardware (docs/baseline.md): after one timed-out attempt to an address
+the device no longer used, every later LE connection failed until
+`tools/lecancel` sent the cancel (status 0x00).
+
+### K9. A refused LE Create Connection is not reported (2026-12-19)
+
+S2: `process_le_status()` in `hci/ng_hci_cmds.c` lists
+NG_HCI_OCF_LE_CREATE_CONNECTION among the commands that "do not need post
+processing" and ignores the status. So when the controller refuses it
+(Command Disallowed, K8), the caller waits for the 60 s connection
+timeout instead of failing at once. Also seen: after the cancel, the
+kernel's entry for the refused attempt stayed in `read_connection_list`
+as W4_CONN_COMPLETE until its timeout.
+
+### K10. The test mouse changes its "public" address (2026-12-19)
+
+Observed (docs/baseline.md): the mouse advertised as `13:08:ac:00:00:8a`,
+`…:8f`, `…:3b` and `…:02:02` within an hour, each time with Address
+type "Public Device Address", when it slept and woke or was switched off
+and on. Reconnection therefore cannot rely on the address alone; what
+identifies a bonded LE device is to be designed from S1 (Vol 3, Part H,
+identity address and IRK distribution) in M1.
+
+### K11. ATT and GATT discovery work over LE without security (2026-12-19)
+
+Tested with `tools/attprobe` (written from S1, Vol 3, Parts F and G, and
+S5b): an L2CAP socket with `l2cap_cid` 0x0004 and `l2cap_bdaddr_type`
+BDADDR_LE_PUBLIC connects through the kernel's own LE connection, the MTU
+exchange answers (server Rx MTU 23), and Read By Group Type and Read By
+Type list the mouse's whole GATT database without pairing: GAP, GATT,
+Device Information, HID (Protocol Mode, five Reports, Report Map, Boot
+Mouse Input Report, HID Information) and Battery. The database is in
+docs/baseline.md. Reading the HID values themselves, and their security
+requirements, is the next test.
