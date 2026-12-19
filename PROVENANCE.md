@@ -37,7 +37,7 @@ so each source must be one whose use cannot stop that.
 | S1 | Bluetooth Core Specification | **v7.0, version date 2026-11-02** (Core Specification Working Group), 3810 pages. `refs/Core_v7.0.pdf`, SHA-256 `23757eead2262efd99e2a85786e25a60cfa1350db23c448314655258adf80343`. Downloaded by the user from bluetooth.com/specifications on 2026-12-19; not committed. Cited as "Core v7.0, Vol N, Part X, §n". | © Bluetooth SIG; free to read and implement, not to redistribute | In use |
 | S2 | FreeBSD source tree, `main` | commit `0f194ebbc0396b2eb838eeb36275a8ed40bd1529` (2026-12-18), from `https://git.freebsd.org/src.git`, sparse clone of the Bluetooth paths; imported under `freebsd/` | BSD-2-Clause (SPDX lines checked on import: 155 BSD-2-Clause, no other licence, no GPL text) | In use |
 | S2h | FreeBSD source on the development machine | `/usr/src` (`stable/15` at `06c2e9b7685b`): used for `git log`, and for reading build files outside the Bluetooth paths (e.g. which base programs link libcrypto). Its files are not imported, because that tree carries a local, unpublished patch to `ng_ubt_intel.c` | BSD-2-Clause | In use (history and reading only) |
-| S3 | Apache NimBLE (`apache/mynewt-nimble`) | not yet fetched; a pinned commit will be recorded when it is | Apache 2.0, with some files under other licences: each file's licence is checked before it is read | Not yet used |
+| S3 | Apache NimBLE (`apache/mynewt-nimble`) | commit `aadc1b104ab97fce8cd12dfb9baa2f9553e8ebaa` (`HEAD` on 2026-12-19). One file read: `nimble/host/src/ble_sm_sc.c`, SHA-256 `50b53e8e91be40ec84f75b37c9b8fd4924e55beb64c86e5a25f34bf006ceb8a7`, licence header checked first (Apache License 2.0, ASF). Only the passkey-bit selection was looked at (K25); no code copied. | Apache 2.0, with some files under other licences: each file's licence is checked before it is read | Used for one fact (K25) |
 | S4 | FreeBSD `style(9)` manual page | FreeBSD 15.1 (`man 9 style`) | BSD-2-Clause | In use, for code style |
 | S5 | HID over GATT Profile (HOGP) | **v1.2, version date 2026-04-21** (HID Working Group), 64 pages. `refs/HOGP_v1.2.pdf`, SHA-256 `dd35da33c68ab7a002dd4af5d136511e2721931852ec24fcf351f150f13bfce3`. Downloaded 2026-12-19. | © Bluetooth SIG, as S1 | In use |
 | S5a | HID Service (HIDS) | **v1.1, version date 2026-04-21** (HID Working Group), 33 pages. `refs/HIDS_v1.1.pdf`, SHA-256 `6aedf9a034670c5ea69e151290732122bdf88f6f78eec92605062197cf1a9982`. Downloaded 2026-12-19. | © Bluetooth SIG, as S1 | In use |
@@ -459,3 +459,45 @@ H, §7.7) belong to the controller, so a host-side classic SSP in
 use `btsm` ("Bluetooth Security Manager"): `btsm.[ch]`,
 `btsm_crypto.[ch]`, `btsm_*()`, `BTSM_*`. Comments still call the
 protocol SMP, as the specification does.
+
+### K25. Which passkey bit each Secure Connections round uses (2026-12-19)
+
+S1, Vol 3, Part H, §2.3.5.6.3 and Figure 2.4 (and Vol 2, Part H, Figure
+7.6 for classic SSP) write the passkey as "ra = ra1 | ra2 | … ra20" and
+commit to one bit per round, but do not say whether round 1 uses the least
+or the most significant bit. S3, `ble_sm_sc.c`, takes bit *i* in round
+*i* counting from the least significant (`tk[byte] & (1 << bit)` with the
+passkey stored least significant octet first). `btsm.c` does the same.
+To confirm against a real keyboard in M4.
+
+### D14. Encryption keys shorter than 16 octets are refused (2026-12-19)
+
+S1, Vol 3, Part H, §2.3.4 lets each device set a minimum key size of 7 to
+16 octets and fail with "Encryption Key Size" below it. In Secure
+Connections the DHKey check covers only the IOcap octets of the Pairing
+Request and Response (§2.2.8, §2.3.5.6.5), not the maximum key size, so
+an attacker could shorten the key unnoticed. `hcsecd` therefore requires
+16 octets (`BTSM_MIN_KEY_SIZE`). If a real device only offers less, this
+is revisited.
+
+### D16. The Security Manager engine, `hcsecd/btsm.c` (2026-12-19)
+
+The Central's side of SMP as a state machine with no I/O of its own
+(PDUs in, callbacks out), so it is tested offline. From S1, Vol 3, Part
+H: Pairing Request DisplayOnly, no OOB, AuthReq Bonding + MITM + SC +
+CT2, maximum key 16, initiator distributes nothing, responder EncKey +
+IdKey (§3.5.1, §3.6.1). The MITM flag makes the IO capabilities choose
+the method (Tables 2.6, 2.7), so keyboards get Passkey Entry and
+everything else Just Works (Table 2.8); legacy Passkey Entry is recorded
+as unauthenticated and only Secure Connections Passkey Entry as
+authenticated, as Table 2.8 says. Peer public keys are validated, the
+debug key is refused (§2.3.5.6.1), a new key pair is made for every
+pairing (§2.3.6), the 30 s timer follows §3.4, keys come in the order of
+§3.6.1, and key PDUs that arrive before the encryption event is seen are
+held, then replayed. Tests in `hcsecd/tests/btsm_test.c`: a simulated
+Peripheral, written from the responder's side of the same sections, runs
+legacy and Secure Connections, Just Works and Passkey Entry, and 16 kinds
+of failure; the simulated controller checks that both sides derived the
+same STK or LTK. 22 cases, all passing, valgrind clean; two planted bugs
+were caught. The simulation shares this reading of the specification,
+so interoperability is shown only by a real device (M2's hardware test).

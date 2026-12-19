@@ -8,4 +8,4 @@ refs/
 .depend*
 *.pieo
 Kyuafile
-freebsd/usr.sbin/bluetooth/hcsecd/tests/btsm_crypto_test
+freebsd/**/tests/*_test
