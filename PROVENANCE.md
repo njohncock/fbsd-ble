@@ -668,3 +668,70 @@ while unbonded changed when a channel entered pairing mode (K10). For
 this mouse, keys stored by connection address are enough, and the IRK
 it does not give is not needed. Devices that do use resolvable private
 addresses still need D12.
+
+### K31. ATT and GATT facts used by `bthidd/gatt.c` (2026-12-19)
+
+From S1, Core v7.0, Vol 3:
+
+- Part F §3.3.1: multi-octet fields least significant octet first;
+  opcode bit 6 is the Command Flag. §3.3.2: one outstanding request per
+  bearer; notifications and commands have no flow control. §3.3.3: a
+  transaction not completed in 30 s fails, and nothing more is sent on
+  that bearer. §3.2.9: an attribute value is at most 512 octets.
+- §3.4: a server answers a request it does not support with
+  ATT_ERROR_RSP, Request Not Supported (0x06), handle 0x0000; ignores a
+  command it does not support; answers a malformed request with Invalid
+  PDU (0x04). A server must support Find Information and Read.
+  §3.4.1.1 and Table 3.4: the error response format and codes; an
+  unknown code means the request failed for an unknown reason.
+- §3.4.2: Exchange MTU; ATT_MTU is the smaller of the two Rx MTUs, and
+  stays the default 23 if either is below it. §3.4.3.1-2, §3.4.4.1-6,
+  §3.4.4.9-10, §3.4.5.1-3, §3.4.7.1-3: the request and response formats
+  used, the truncation of values in Read By Type (ATT_MTU-4, at most
+  253) and Read By Group Type (ATT_MTU-6, at most 251) responses, Read
+  Blob ending with a short part, Invalid Offset or Attribute Not Long; a
+  notification or indication with an invalid handle is ignored, and an
+  indication is confirmed even then.
+- Part G §4.3.1: Exchange MTU only once per connection; Request Not
+  Supported means the default MTU. §4.4.1, §4.6.1, §4.7.1: discovery of
+  services, characteristics and descriptors, and when each ends
+  (Attribute Not Found, End Group Handle 0xFFFF, or the end of the
+  range). §3.3.1: the characteristic declaration's value (properties,
+  value handle, 2- or 16-octet UUID). §3.3.3.3: Client Characteristic
+  Configuration bits, notification 0x0001, indication 0x0002. §7 and
+  Table 7.1: a client must support Service Changed; a server whose
+  database never changes has no Service Changed characteristic.
+- Part C §12 and Table 12.1: an LE Central's GATT server shall contain
+  the GAP Service with Device Name (at most 248 octets, §12.1) and
+  Appearance. Part B §2.5.1: the Bluetooth Base UUID
+  00000000-0000-1000-8000-00805F9B34FB.
+
+### D19. The GATT client, `bthidd/gatt.c` (2026-12-19)
+
+As D10 planned, inside `bthidd`, and built like `hcsecd/btsm.c`: no I/O,
+PDUs in and callbacks out, so it is tested offline. Procedures queue and
+go one request at a time; a callback may start the next. It implements
+Exchange MTU, discovery of primary services, characteristics and
+descriptors, Read and Read Long, Write, Write Without Response,
+notifications and indications (confirmed after the callback).
+Responses are checked: wrong lengths, handles going backwards or outside
+the requested range, and wrong opcodes end the procedure with a protocol
+error, and the bearer stays usable. After the 30 s timeout or a send
+error every queued procedure fails and nothing more is sent.
+
+The same object serves the GAP Service our side must have (K31): handles
+1-5, the service, Device Name and Appearance, read-only. It answers
+Exchange MTU, Find Information, Find By Type Value, Read By Type, Read,
+Read Blob and Read By Group Type; other requests get Request Not
+Supported, and unsupported commands are ignored. Writes are not
+supported because nothing in it is writable. There is no GATT Service:
+its only mandatory content applies to databases that change.
+
+Tests in `bthidd/tests/gatt_test.c`: a simulated device written from the
+server's side of Part F, with a database shaped like the test mouse's
+(K11), and direct requests to our GAP Service; 18 cases, all passing,
+valgrind clean. They found a real bug: an internal "send the next
+request" result of 1 was also ATT error 0x01 (Invalid Handle), so that
+error made the client repeat its request forever. Fixed by giving the
+internal result a value outside 0-255. Planted bugs in the
+end-of-discovery and long-read conditions were caught.

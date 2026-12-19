@@ -99,6 +99,10 @@ use resolvable private addresses (D12), with a device that does.
 
 ## M3. GATT client
 
+**In progress.** Written and tested offline, 2026-12-19: `bthidd/gatt.c`,
+every item below, and the GAP Service our side must serve
+(PROVENANCE.md, D19). Still to do: run it against the test mouse.
+
 - ATT requests and responses: MTU exchange, Find Information, Read By
   Type, Read By Group Type, Read, Read Blob, Write, notifications.
 - GATT procedures: primary service discovery, characteristic and

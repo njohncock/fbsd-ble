@@ -1,5 +1,7 @@
 # $Id: Makefile,v 1.6 2006/09/07 21:36:55 max Exp $
 
+.include <src.opts.mk>
+
 PACKAGE=	bluetooth
 PROG=		bthidd
 MAN=		bthidd.8
@@ -12,5 +14,8 @@ CFLAGS+=	-I${.CURDIR}
 LIBADD+=	bluetooth usbhid
 
 NO_WMISSING_VARIABLE_DECLARATIONS=
+
+HAS_TESTS=
+SUBDIR.${MK_TESTS}+=	tests
 
 .include <bsd.prog.mk>
