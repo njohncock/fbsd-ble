@@ -208,6 +208,14 @@ bluetooth_setup_stack()
 			> /dev/null 2>&1 || return 1
 	fi
 
+	# Have the controller report Low Energy events (connections, pairing,
+	# advertising).  Not fatal: an adapter without LE refuses it.
+	if checkyesno bluetooth_device_le_enable; then
+		${hccontrol} -n ${dev}hci le_enable enable \
+			> /dev/null 2>&1 || \
+			warn "Could not enable Low Energy on ${dev}"
+	fi
+
 	${hccontrol} -n ${dev}hci change_local_name "${bluetooth_device_local_name}" \
 		> /dev/null 2>&1 || return 1
 
@@ -268,6 +276,7 @@ bluetooth_start()
 	bluetooth_device_encryption_mode="0"
 	bluetooth_device_hci_debug_level="3"
 	bluetooth_device_l2cap_debug_level="3"
+	bluetooth_device_le_enable="1"
 	bluetooth_device_local_name="`/usr/bin/uname -n` (${dev})"
 	bluetooth_device_role_switch="1"
 

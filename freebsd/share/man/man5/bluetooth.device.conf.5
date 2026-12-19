@@ -22,7 +22,7 @@
 .\" OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF
 .\" SUCH DAMAGE.
 .\"
-.Dd September 29, 2021
+.Dd December 19, 2026
 .Dt BLUETOOTH.DEVICE.CONF 5
 .Os
 .Sh NAME
@@ -135,6 +135,14 @@ Higher values mean more verbose output.
 .Pq Vt int
 L2CAP node debug level.
 Higher values mean more verbose output.
+.It Va le_enable
+.Pq Vt bool
+The
+.Va le_enable
+parameter controls whether the device reports Bluetooth Low Energy events
+(connections, pairing and advertising).
+Low Energy mice, keyboards and other devices need them.
+It is enabled by default; adapters without Low Energy support ignore it.
 .It Va local_name
 .Pq Vt str
 The
