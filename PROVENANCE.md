@@ -1136,3 +1136,22 @@ S2, `sys/netgraph/bluetooth`, read before changing them:
   auto-connect on 'ubt0hci': 1 device(s)", and has run since. The
   mouse reconnected after being switched off and on (22:07), with
   bthidd leaving no connect pending, so by auto-connect (D23).
+
+### D25. `local-install.sh` installs the kernel modules too (2026-12-19)
+
+- `build` also builds `ng_hci`, `ng_l2cap` and `ng_btsocket` from this
+  repository's `sys/netgraph/bluetooth`, against the rest of `/usr/src`
+  (the running kernel's sources, which carry the local `ng_ubt` patch),
+  through a tree of links in `obj/ktree` with only that directory
+  swapped. `ng_ubt` and `ng_bluetooth` stay the system's.
+- `install` puts them in `/boot/kernel` beside the programs, saving the
+  stock files from the kernel package (`FreeBSD-kernel-generic`, or
+  `KPKG`) in `/var/db/fbsd-ble/stock` by their package checksums, and
+  runs `kldxref`. They take effect at the next boot: `ng_btsocket`
+  cannot be unloaded (D23). `uninstall` puts them back the same way.
+- Our choice over booting a copy of the kernel directory (`nextboot -k`,
+  used for the first test): the modules then follow the system's kernel
+  until a kernel package upgrade, which puts the stock ones back, as it
+  does `ng_ubt`'s patch.
+- The modules built this way were byte-identical to the ones booted for
+  the K41 test.

@@ -146,9 +146,9 @@ fix the mouse came back by itself after being switched off and on.
 
 Next:
 
-- Install the kernel modules properly, so auto-connect survives a
-  reboot; the `nextboot` copy is one boot only and does not follow
-  kernel updates.
+- Reboot onto the installed kernel modules (D25) and check
+  auto-connect comes up from the stock boot path; then remove
+  `/boot/kernel.fbsd-ble`.
 - Test sleep: the mouse sleeping and waking, and the laptop suspending
   and resuming, with auto-connect on.
 - `hcsecd` encrypting links that opened before it started (see M2).
