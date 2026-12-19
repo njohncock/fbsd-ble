@@ -848,3 +848,51 @@ per-service record to a callback expecting the HOGP object (memory
 corruption), and a procedure gatt.c completes before returning could
 end a phase early; both fixed. A planted bug removing the Report ID was
 caught.
+
+### D21. LE sessions in `bthidd` (2026-12-19)
+
+`bthidd.conf` takes `transport le;` and `address_type public|random;`
+(design §7); an LE entry needs no PSMs but still a `hid_descriptor`, the
+device's Report Map. An LE session's ATT channel, opened with
+`SO_L2CAP_ENCRYPTED` (K14), stands in for the classic interrupt channel
+(`s->intr`; `s->ctrl` stays -1), so `server.c`'s select loop and
+`session_close()` handle it unchanged; `le_session.c` runs `gatt.c` and
+`hogp.c` on it (D19, D20). Choices:
+
+- An LE device is always connected from our side, whatever
+  `reconnect_initiate` says: a Peripheral cannot connect to a Central.
+  `client_rescan()` leaves a connect pending until it succeeds or the
+  kernel's connection timeout ends it, so the mouse is reached when it
+  next advertises. This stands in for D11's accept-list reconnection
+  until M5; its cost is one LE Create Connection pending at most times,
+  which blocks other LE connections from this host while it waits.
+- When an LE connect fails, `bthidd` sends HCI_LE_Create_Connection_Cancel
+  on every adapter (K8), as `tools/lecancel` does. It can cancel another
+  program's pending LE connection; the kernel fix for K8 removes the need.
+- Errors seen inside GATT callbacks only mark the session; it is closed
+  after `gatt_input()` returns, since `gatt_free()` must not run from a
+  callback.
+- The GAP Device Name we serve is the host name; Appearance is 0x0000.
+
+### K35. The test mouse working through `bthidd` (2026-12-19)
+
+New `hcsecd` (D16) and new `bthidd` (D21) in the foreground, `bthidd -d -u
+-t 5`, a test config holding only the mouse entry (Report Map from K33),
+for 120 s while the user used the mouse:
+
+- First run: connected and encrypted, then `session_run()` failed:
+  `/dev/vkbdctl` missing. The mouse's Report Map declares a keyboard
+  (Report ID 2, with LED output), consumer keys (3) and system keys (4)
+  besides the mouse (1), and `bthidd` opens a `vkbd(4)` for any device
+  with keyboard or consumer usages, as `bthidd(8)` CAVEATS says; a classic
+  device with the same descriptor would fail the same way. The user's
+  description: a basic two-button wheel mouse; the manufacturer string is
+  "YiChip", which fits generic firmware with a combined descriptor.
+- After `kldload vkbd` (with the user's go-ahead): the first connect timed
+  out (60 s, mouse not advertising); `bthidd` logged "Cancelled a pending
+  LE connection on ubt0hci", status 0x00, confirming K8 from inside
+  `bthidd`. The next connect succeeded, `hcsecd` encrypted the link with
+  the stored key, and `bthidd` logged "HID over GATT ready: 4 input, 1
+  output reports, vendor 0x1235 product 0xaa22". Two evdev devices
+  appeared (`event10`, `event11`: the mouse and the idle keyboard), and the
+  user confirmed the pointer moved with the mouse.
