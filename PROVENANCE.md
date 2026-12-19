@@ -908,7 +908,7 @@ for 120 s while the user used the mouse:
   0x04 a scan response; address types 0 and 2 are public (identity), 1
   and 3 random (identity). Vol 3, Part C, §11: advertising data is a run
   of AD structures, Length then AD type and data, ending at a zero Length.
-- S8 (Assigned Numbers) §2.3: AD types 0x02/0x03 lists of 16-bit
+- S5b (Assigned Numbers) §2.3: AD types 0x02/0x03 lists of 16-bit
   service UUIDs, 0x08 Shortened and 0x09 Complete Local Name, 0x19
   Appearance. §2.6.3: Appearance category 0x00F is HID, 0x03C0-0x03FF,
   with 0x03C1 Keyboard, 0x03C2 Mouse, 0x03C3 Joystick, 0x03C4 Gamepad,
