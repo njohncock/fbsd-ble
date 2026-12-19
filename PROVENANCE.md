@@ -735,3 +735,31 @@ request" result of 1 was also ATT error 0x01 (Invalid Handle), so that
 error made the client repeat its request forever. Fixed by giving the
 internal result a value outside 0-255. Planted bugs in the
 end-of-discovery and long-read conditions were caught.
+
+### K32. `bthidd/gatt.c` against the test mouse, unencrypted (2026-12-19)
+
+`tools/gattprobe -v`, linking `bthidd/gatt.c`, with the stock `hcsecd`
+(the link not encrypted). Discovery found six services, the same
+database as K11 in more detail:
+
+- GAP 0x0001-0x0007 (Device Name, read and write; Appearance;
+  Peripheral Preferred Connection Parameters); GATT 0x0008-0x000b
+  (Service Changed, indicate, with its CCC descriptor); Device
+  Information 0x000c-0x0010 (Manufacturer Name "YiChip", PnP ID).
+- HID 0x0011-0x002d: Protocol Mode (0x0013, value 01, Report Protocol);
+  four Report characteristics with CCC and Report Reference descriptors
+  (0x0015, 0x0019, 0x001d, 0x0021; notify), one Report with only a
+  Report Reference (0x0025; read and write, so not an input report);
+  Report Map (0x0028), read whole as 189 octets in nine parts; Boot
+  Mouse Input Report (0x002a) with a CCC; HID Information (0x002d),
+  refused with Insufficient Authentication (0x05).
+- Battery 0x002e-0x0033: Battery Level (0x0030, read and notify) and,
+  unusually, HID Control Point (0x0033) inside the Battery service
+  rather than the HID service. Reading Battery Level returned ATT error
+  0x0a, Attribute Not Found, which is not a listed answer to a Read
+  Request for a valid handle (Part F §3.4.4.3); the mouse does this
+  without encryption, to be seen again with it.
+
+No timeouts or protocol errors. The Report Map's top-level
+collections carry report IDs 1 to 4 (`85 01` … `85 04`), which the
+Report Reference descriptors are to map to the four input Reports (M4).
