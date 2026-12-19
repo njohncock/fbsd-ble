@@ -150,11 +150,15 @@ copy is gone.
 `hcsecd` securing a link that opened while it was stopped (D26) worked
 on hardware the same day: started 3 s after the mouse's unencrypted
 link opened, it had the link encrypted and `bthidd` ready within 1 s.
+Sleep works on hardware (2026-12-20): the mouse's own idle sleep (a
+click reconnects it in about 1 s) and the laptop suspending to S3 and
+resuming (`ubt0` re-attached, auto-connect re-armed, mouse back 10 s
+after resume, nothing restarted).
 
 Next:
 
-- Test sleep: the mouse sleeping and waking, and the laptop suspending
-  and resuming, with auto-connect on.
+- Install and test D28 (LE parameter updates; kernel modules, so a
+  reboot). Built 2026-12-20.
 
 - Reconnect paired devices automatically when they advertise, and survive
   the device or the laptop sleeping.

@@ -1238,6 +1238,16 @@ S2, `sys/netgraph/bluetooth`, read before changing them:
   and `bthidd` ready at 00:42:10: reconnection after idle sleep takes
   about a second. The 30 s wait at 22:46 on 2026-12-19 was not seen
   again and its reason was not logged.
+- **Laptop suspend and resume, 00:49 (on 172f474):** the machine went
+  into S3 at 00:49:03 with the mouse connected and resumed at 00:49:33.
+  On resume the USB bus re-attached `ubt0`, and `bthidd` logged the
+  interrupt channel closed (00:49:33); `hcsecd` logged no close reason,
+  since the controller was gone, not disconnected. `hcsecd` re-armed
+  auto-connect on the new `ubt0hci` at 00:49:42, and the mouse was
+  connected and `bthidd` "HID over GATT ready" at 00:49:43, after one
+  click. Nothing in the stack needed restarting. (The laptop's Wi-Fi did
+  not come back from the same resume; that is `iwlwifi`, not this
+  project.)
 
 ### K45. A Peripheral's parameter requests were never applied (2026-12-20)
 
