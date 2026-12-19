@@ -62,6 +62,16 @@ So it is an LE-only HOGP mouse: the right first target.
   (Value handles shown. The HID Control Point sits in the Battery
   service's handle range as the mouse reports it, not in the HID service.)
 
+- **Reading values without pairing** (`attprobe -v`). Read: Device Name
+  "KM BT5.0", Appearance 0x03C2, Peripheral Preferred Connection
+  Parameters, Manufacturer Name "YiChip", PnP ID, Protocol Mode (1), the
+  five Reports (all zero while idle), the Boot Mouse Input Report, and the
+  whole **Report Map, 189 octets** (in `docs/mouse-report-map.txt`).
+  Refused: **HID Information, with Insufficient Authentication (0x05)**;
+  Battery Level was not read either (the tool does not yet show that
+  error code). So the mouse enforces security on some HID values only,
+  although HOGP requires it on all of them (K12).
+
 ## Bugs found
 
 1. **`ng_hci_le_connection_complete_ep` has the wrong layout** (PROVENANCE.md,
@@ -83,7 +93,23 @@ slept and woke (K10). Look it up by name ("KM BT5.0") before each test.
 
 ## Not yet tested
 
-- Reading the HID values (Report Map, Reports) and whether they need an
-  encrypted link.
+- Notifications (moving the mouse with input reports subscribed): HOGP
+  requires an encrypted link for them (K12), so this waits for pairing.
 - Anything needing security: the mouse's HID reports are expected to need
   an encrypted link, so pairing (SMP) is the next blocker (ROADMAP.md, M2).
+
+## Another advertising mode
+
+Once, between pairing-mode sessions, the mouse advertised from
+`0f:0f:0f:0f:0f:0f` ("public") with Flags 0x04, no service UUIDs, the
+same name and appearance, and did not accept a connection. Its purpose
+is not known; tests look for the name together with the HID service
+UUID.
+
+## Conclusion of M0
+
+LE scanning, LE connections and ATT/GATT from user space work with the
+stock kernel, apart from the connection bugs K8 and K9 (worked around
+with `tools/lecancel`). The blocker for a working mouse is security:
+HOGP requires bonding and an encrypted link (K12), and FreeBSD has no
+SMP implementation. Next: M1 design, then M2 (SMP).

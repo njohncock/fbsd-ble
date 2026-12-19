@@ -237,3 +237,24 @@ Device Information, HID (Protocol Mode, five Reports, Report Map, Boot
 Mouse Input Report, HID Information) and Battery. The database is in
 docs/baseline.md. Reading the HID values themselves, and their security
 requirements, is the next test.
+
+### K12. HOGP requires bonding and encryption; the mouse enforces it partly (2026-12-19)
+
+S5, HOGP v1.2, §8.1: "HID Service characteristics shall require an
+encrypted link for reading, writing, and notification", and the HID Device
+should send a Peripheral Security Request (S1, Vol 3, Part H, §2.4.6);
+Device Information, Scan Parameters and Battery characteristics should
+have the same security level. §8.2: the HID Host "shall perform the
+Bonding procedure" (S1, Vol 3, Part C, §9.4.4), should encrypt as early as
+possible after reconnection, and shall refresh the key only when the
+device asks. Seen on hardware (docs/baseline.md): the test mouse lets an
+unencrypted link read its Report Map and Reports, but refuses HID
+Information with Insufficient Authentication (0x05). An implementation
+must bond and encrypt regardless (D4).
+
+### D4. Pair and encrypt before using a HID device (2026-12-19)
+
+From K12. The HOGP host in `bthidd` bonds with a new device, encrypts the
+link on every connection before enabling notifications, and does not
+depend on a device's leniency (K12's mouse) to read without encryption.
+This makes M2 (SMP and LTK handling) the first implementation milestone.

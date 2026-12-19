@@ -29,16 +29,17 @@
  * attprobe: a test tool, not part of the FreeBSD patch set.
  *
  * Connects to an LE device's Attribute Protocol fixed channel through an
- * L2CAP socket, exchanges the ATT MTU, and lists the device's primary
- * services and their characteristics.  It checks that the kernel carries
+ * L2CAP socket, exchanges the ATT MTU, lists the device's primary
+ * services and their characteristics, and with -v reads every readable
+ * characteristic value (long ones in parts).  It checks that the kernel carries
  * ATT traffic over LE, before any security (pairing) is involved.
  *
  * Protocol references (PROVENANCE.md, S1): Core v7.0, Vol 3, Part F
  * (ATT) section 3.3.1 (little-endian fields), 3.4.1.1 (ATT_ERROR_RSP),
  * 3.4.2.1-2 (MTU exchange), 3.4.4.1-2 (Read By Type), 3.4.4.9-10 (Read By
- * Group Type); Part G (GATT) section 3.3.1 (characteristic declaration),
+ * Group Type), 3.4.4.3-6 (Read, Read Blob); Part G (GATT) section 3.3.1 (characteristic declaration),
  * 3.3.1.1 (properties), 5.2.1 (default LE ATT_MTU 23), 5.2.2 (fixed CID
- * 0x0004).  UUIDs from S5b, Assigned Numbers.
+ * 0x0004), 4.8.1 and 4.8.3 (reading values, long values).  UUIDs from S5b, Assigned Numbers.
  */
 
 #include <sys/param.h>
@@ -63,16 +64,31 @@
 #define	ATT_EXCHANGE_MTU_RSP		0x03
 #define	ATT_READ_BY_TYPE_REQ		0x08
 #define	ATT_READ_BY_TYPE_RSP		0x09
+#define	ATT_READ_REQ			0x0a
+#define	ATT_READ_RSP			0x0b
+#define	ATT_READ_BLOB_REQ		0x0c
+#define	ATT_READ_BLOB_RSP		0x0d
 #define	ATT_READ_BY_GROUP_TYPE_REQ	0x10
 #define	ATT_READ_BY_GROUP_TYPE_RSP	0x11
 
 #define	ATT_ERR_ATTRIBUTE_NOT_FOUND	0x0a
+#define	ATT_ERR_ATTRIBUTE_NOT_LONG	0x0b
 
 #define	ATT_DEFAULT_MTU		23	/* LE, Vol 3 Part G 5.2.1 */
 #define	GATT_PRIMARY_SERVICE	0x2800
 #define	GATT_CHARACTERISTIC	0x2803
 
 #define	TIMEOUT_MS		10000
+#define	MAX_CHARS		64
+#define	MAX_VALUE		1024
+
+/* The characteristics found, for reading their values afterwards. */
+static struct characteristic {
+	uint16_t	 value_handle;
+	uint16_t	 uuid16;	/* 0 for a 128-bit UUID */
+	uint8_t		 props;
+} chars[MAX_CHARS];
+static int nchars;
 
 static int	 att_transact(int, const uint8_t *, size_t, uint8_t,
 		    uint8_t *, size_t);
@@ -81,6 +97,7 @@ static const char *att_error_str(uint8_t);
 static void	 print_uuid(const uint8_t *, size_t);
 static const char *uuid16_name(uint16_t);
 static void	 discover_characteristics(int, uint16_t, uint16_t);
+static void	 read_value(int, const struct characteristic *);
 static void	 usage(void) __dead2;
 
 static const struct {
@@ -118,12 +135,17 @@ main(int argc, char *argv[])
 	uint8_t addr_type;
 	uint16_t start, group_end;
 	int ch, n, s, len, i;
+	bool values;
 
 	addr_type = BDADDR_LE_PUBLIC;
-	while ((ch = getopt(argc, argv, "r")) != -1) {
+	values = false;
+	while ((ch = getopt(argc, argv, "rv")) != -1) {
 		switch (ch) {
 		case 'r':
 			addr_type = BDADDR_LE_RANDOM;
+			break;
+		case 'v':
+			values = true;
 			break;
 		default:
 			usage();
@@ -173,8 +195,55 @@ main(int argc, char *argv[])
 		start = (group_end == 0xffff) ? 0 : group_end + 1;
 	}
 
+	if (values) {
+		printf("Values:\n");
+		for (i = 0; i < nchars; i++)
+			if (chars[i].props & 0x02)
+				read_value(s, &chars[i]);
+	}
+
 	close(s);
 	return (0);
+}
+
+/*
+ * Read a characteristic value: ATT_READ_REQ, then ATT_READ_BLOB_REQ while
+ * the parts fill the MTU (Vol 3 Part G 4.8.3), and print it in hex.
+ */
+static void
+read_value(int s, const struct characteristic *c)
+{
+	uint8_t req[5], rsp[ATT_DEFAULT_MTU], value[MAX_VALUE];
+	const char *name;
+	size_t len;
+	int n, i;
+
+	req[0] = ATT_READ_REQ;
+	le16enc(&req[1], c->value_handle);
+	n = att_transact(s, req, 3, ATT_READ_RSP, rsp, sizeof(rsp));
+	name = (c->uuid16 != 0) ? uuid16_name(c->uuid16) : NULL;
+	printf("  0x%04x %-28s ", c->value_handle,
+	    name != NULL ? name : "");
+	if (n < 1) {
+		printf("(not read)\n");
+		return;
+	}
+	len = n - 1;
+	memcpy(value, &rsp[1], len);
+	while (n == ATT_DEFAULT_MTU && len + ATT_DEFAULT_MTU - 1 <= MAX_VALUE) {
+		req[0] = ATT_READ_BLOB_REQ;
+		le16enc(&req[1], c->value_handle);
+		le16enc(&req[3], len);
+		n = att_transact(s, req, 5, ATT_READ_BLOB_RSP, rsp, sizeof(rsp));
+		if (n < 1)
+			break;
+		memcpy(&value[len], &rsp[1], n - 1);
+		len += n - 1;
+	}
+	printf("%zu octets", len);
+	for (i = 0; i < (int)len; i++)
+		printf("%s%02x", (i % 16 == 0) ? "\n      " : " ", value[i]);
+	printf("\n");
 }
 
 /*
@@ -205,6 +274,14 @@ discover_characteristics(int s, uint16_t start, uint16_t end)
 		for (i = 2; i + len <= n; i += len) {
 			handle = le16dec(&rsp[i]);
 			props = rsp[i + 2];
+			if (nchars < MAX_CHARS) {
+				chars[nchars].value_handle =
+				    le16dec(&rsp[i + 3]);
+				chars[nchars].uuid16 = (len - 5 == 2) ?
+				    le16dec(&rsp[i + 5]) : 0;
+				chars[nchars].props = props;
+				nchars++;
+			}
 			printf("      0x%04x value 0x%04x  ", handle,
 			    le16dec(&rsp[i + 3]));
 			print_uuid(&rsp[i + 5], len - 5);
@@ -301,7 +378,8 @@ att_transact(int s, const uint8_t *req, size_t reqlen, uint8_t want,
 		if (rsp[0] == want)
 			return (n);
 		if (rsp[0] == ATT_ERROR_RSP && n >= 5 && rsp[1] == req[0]) {
-			if (rsp[4] == ATT_ERR_ATTRIBUTE_NOT_FOUND)
+			if (rsp[4] == ATT_ERR_ATTRIBUTE_NOT_FOUND ||
+			    rsp[4] == ATT_ERR_ATTRIBUTE_NOT_LONG)
 				return (0);
 			warnx("request 0x%02x, handle 0x%04x: %s (0x%02x)",
 			    req[0], le16dec(&rsp[2]), att_error_str(rsp[4]),
@@ -364,6 +442,6 @@ print_uuid(const uint8_t *p, size_t len)
 static void
 usage(void)
 {
-	fprintf(stderr, "usage: attprobe [-r] address\n");
+	fprintf(stderr, "usage: attprobe [-rv] address\n");
 	exit(1);
 }

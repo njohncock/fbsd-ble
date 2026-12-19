@@ -13,6 +13,10 @@ S5) as they are used.
 
 ## M0. References and a baseline
 
+**Done 2026-12-19.** Results in `docs/baseline.md`: everything up to
+GATT discovery works with the stock kernel (apart from bugs K8 and K9);
+the test mouse needs bonding and encryption (K12, D4).
+
 - Download the specifications into `refs/` (README.md) and record their
   versions in PROVENANCE.md.
 - On real hardware (the development laptop's Intel AX201), check what works
