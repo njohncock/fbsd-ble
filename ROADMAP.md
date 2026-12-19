@@ -1,20 +1,20 @@
 # Roadmap
 
 The first goal is Bluetooth LE mice and keyboards (HOGP). The milestones
-build on what FreeBSD already has (HERITAGE.md, K1 and K3): LE connections,
+build on what FreeBSD already has (PROVENANCE.md, K1 and K3): LE connections,
 the ATT and SMP fixed channels as L2CAP sockets, and every HCI event
 visible to a root daemon on a raw HCI socket. What is missing is in user
 space: LE security (SMP, key storage, the Long Term Key Request), a GATT
 client, and HOGP in `bthidd`.
 
-Each milestone ends with HERITAGE.md updated and the change reviewed
+Each milestone ends with PROVENANCE.md updated and the change reviewed
 against `style(9)`. Protocol facts are cited from the specification (S1,
 S5) as they are used.
 
 ## M0. References and a baseline
 
 - Download the specifications into `refs/` (README.md) and record their
-  versions in HERITAGE.md.
+  versions in PROVENANCE.md.
 - On real hardware (the development laptop's Intel AX201), check what works
   today with the in-tree tools: `hccontrol le_enable`, `le_scan`,
   `le_connect` to an LE mouse or keyboard, and an L2CAP socket on the ATT
@@ -90,7 +90,7 @@ S5) as they are used.
 - Manual pages for everything changed or added.
 - Send the work upstream: split into reviewable changes, post to
   reviews.freebsd.org, and coordinate with the Foundation's laptop project
-  (HERITAGE.md, K2).
+  (PROVENANCE.md, K2).
 
 ## Later goals
 

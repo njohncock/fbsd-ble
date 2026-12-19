@@ -15,10 +15,10 @@ devices (Secure Simple Pairing).
   existing configuration files, sockets and commands stay compatible.
 - **Mergeable into FreeBSD.** C, in FreeBSD's `style(9)`; BSD-2-Clause;
   only libraries already in the base system.
-- **Clean heritage.** Only the Bluetooth specifications, the FreeBSD source,
+- **Clean provenance.** Only the Bluetooth specifications, the FreeBSD source,
   public-domain material and permissively licensed code (BSD, MIT, ISC,
   Apache 2.0) are used. No GPL code is read or referenced: not BlueZ, not
-  Linux. Code without a licence is not used either. [HERITAGE.md](HERITAGE.md)
+  Linux. Code without a licence is not used either. [PROVENANCE.md](PROVENANCE.md)
   records the source of every piece of knowledge and every decision, and
   what was excluded and why.
 
@@ -26,8 +26,8 @@ devices (Secure Simple Pairing).
 
 | Path | What |
 |---|---|
-| `freebsd/` | FreeBSD's Bluetooth sources, laid out as in the FreeBSD tree, imported unchanged from `main` (HERITAGE.md, S2) in the first commit. Changes are made here, so `git diff <import commit>` is the patch set for FreeBSD. |
-| `HERITAGE.md` | Sources, exclusions, and the log of what was learned and decided from which source. |
+| `freebsd/` | FreeBSD's Bluetooth sources, laid out as in the FreeBSD tree, imported unchanged from `main` (PROVENANCE.md, S2) in the first commit. Changes are made here, so `git diff <import commit>` is the patch set for FreeBSD. |
+| `PROVENANCE.md` | Sources, exclusions, and the log of what was learned and decided from which source. |
 | `ROADMAP.md` | The plan, in milestones. |
 | `docs/` | Notes and designs. |
 | `refs/` | The specifications, downloaded by hand. Not committed: they are © Bluetooth SIG and may not be redistributed. |
@@ -48,7 +48,7 @@ bluetooth.com refuses automated downloads, so fetch these in a browser from
 The HID reports themselves are in the USB HID format, which FreeBSD's
 `libusbhid` and `bthidd` already handle.
 
-Record each document's version and date in HERITAGE.md (S1, S5–S5c) when it
+Record each document's version and date in PROVENANCE.md (S1, S5–S5c) when it
 arrives.
 
 ## Building and testing

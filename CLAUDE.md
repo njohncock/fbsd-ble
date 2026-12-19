@@ -6,20 +6,20 @@ project, ROADMAP.md the plan.
 
 ## Sources (strict)
 
-- Read and reference only the sources HERITAGE.md allows: the Bluetooth
+- Read and reference only the sources PROVENANCE.md allows: the Bluetooth
   specifications, the FreeBSD tree, public-domain material, and
   permissively licensed code (BSD, MIT, ISC, Apache 2.0) whose licence
   has been checked file by file.
 - Never open, search for, or quote GPL-family code or pages about it: not
   BlueZ, not the Linux kernel's Bluetooth code, not tutorials or answers
   that reproduce them. Block those domains in web searches.
-- Never use code without a licence (HERITAGE.md, X2: Takanori Watanabe's
+- Never use code without a licence (PROVENANCE.md, X2: Takanori Watanabe's
   FreeBSD-BLE is excluded until its author licenses it).
 - Protocol facts come from the specification, cited by volume, part and
   section. Do not rely on memory for packet formats, opcodes, constants or
   cryptographic steps: look them up in `refs/` and cite them. If a spec
   document is missing from `refs/`, say so and ask for it.
-- Every new fact, source or decision goes into HERITAGE.md in the same
+- Every new fact, source or decision goes into PROVENANCE.md in the same
   commit as the work it supports (sources table, exclusions, log entry).
 
 ## Code
@@ -33,7 +33,7 @@ project, ROADMAP.md the plan.
   `hcsecd`, `bthidd`, `hccontrol` and the netgraph nodes over new
   programs; justify any new program in the design.
 - Work in `freebsd/`, whose first commit is FreeBSD `main` unchanged
-  (HERITAGE.md, S2). Do not change the import commit. Refresh it from
+  (PROVENANCE.md, S2). Do not change the import commit. Refresh it from
   `main` in its own commit when needed.
 
 ## Testing on this machine

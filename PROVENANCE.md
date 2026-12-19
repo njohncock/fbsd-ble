@@ -1,4 +1,4 @@
-# Heritage
+# Provenance
 
 Where every piece of knowledge and every decision in this project comes
 from. The goal is code that could be merged into the FreeBSD base system,
@@ -161,3 +161,34 @@ work (K2).
 S8 also describes the SSP work as "mostly a userland task": extend
 `hcsecd`'s event filter (three events today), handle the SSP events, and
 add `write_simple_pairing_mode` to `hccontrol`. This matches K1 and K3.
+
+### K5. LE Connection Complete: FreeBSD's structure is one octet short (2026-12-19)
+
+S1, Core v7.0, Vol 4, Part E, §7.7.65.1: after Connection_Interval
+(2 octets) comes Peripheral_Latency, **2 octets**, then
+Supervision_Timeout (2 octets, N × 10 ms, 0x000A–0x0C80) and
+Central_Clock_Accuracy (1 octet). S2: `ng_hci_le_connection_complete_ep`
+in `sys/netgraph/bluetooth/include/ng_hci.h` declares `latency` as
+`u_int8_t`, so `supervision_timeout` and `master_clock_accuracy` are read
+one octet early. Seen on hardware (docs/baseline.md): a connection made
+with timeout 0x0C80 printed as 327680 ms, i.e. 0x8000 × 10, the high octet
+of the latency followed by the low octet of the timeout. Only `hccontrol`
+(`le.c`, `handle_le_connection_event()`) reads those fields; the kernel
+does not. Fix: `u_int16_t latency`, and convert with `le16toh()` where
+printed.
+
+### K6. `hccontrol` knows only two link types (2026-12-19)
+
+S2: `hci_read_connection_list()` in `usr.sbin/bluetooth/hccontrol/node.c`
+prints `link_type == NG_HCI_LINK_ACL ? "ACL" : "SCO"`, and
+`hci_link2str()` in `util.c` knows only SCO (0) and ACL (1). So LE links
+(types 0x02 and 0x03, `NG_HCI_LINK_LE_PUBLIC`/`_RANDOM` in `ng_hci.h`)
+show as "SCO".
+Seen on hardware (docs/baseline.md).
+
+### K7. The test mouse (2026-12-19)
+
+From its advertising data, decoded with S5b (Assigned Numbers §2.3 AD
+types, §2.6 Appearance Values: 0x03C2 Mouse, §3.4: 0x1812 Human
+Interface Device Service): an LE-only HOGP mouse, "KM BT5.0",
+`13:08:ac:00:00:8a`, public address. Details in docs/baseline.md.
