@@ -113,21 +113,62 @@ uinput code is shared by classic and LE devices.
 
 ## 4. Pairing
 
-### Method
+### D8. The same steps as classic pairing
+
+Classic pairing today: a `device` entry in `/etc/bluetooth/hcsecd.conf`
+gives the address and a PIN; `hcsecd` reloads it on SIGHUP; when
+something connects (a daemon such as `bthidd`, or `hccontrol
+create_connection`), the controller asks for the PIN and `hcsecd`
+answers from that entry; the link key goes to `/var/db/hcsecd.keys`.
+Requests from devices without an entry are refused (S2:
+`hcsecd/hcsecd.c`, `hcsecd.conf.5`).
+
+LE pairing follows the same steps, with no new program, socket or
+command:
+
+1. **The same entry.** An LE device gets an ordinary `device` entry with
+   its address. The entry is the permission to pair, exactly as now; the
+   kind of link tells `hcsecd` which protocol to use, so no new keyword
+   is needed. `pin` is not used for LE (below).
+2. **The same reload.** SIGHUP, as today.
+3. **The same trigger: something connects.** When an LE link appears
+   (bthidd opening its ATT socket, or `hccontrol le_connect`) or the
+   device sends a Security Request (Vol 3 Part H §3.6.7), `hcsecd` looks
+   up the entry. With an entry and no key, it pairs; with a key, it
+   starts encryption (D5); with no entry, it refuses (Pairing Failed,
+   reason 0x05 "Pairing Not Supported", §3.5.5), as it refuses PIN requests today.
+
+### Method: the host never asks the user anything
 
 Phase 1 exchanges IO capabilities and authentication requirements (Vol 3
-Part H §2.1, §3.5.1), and Table 2.8 (§2.3.5.1) picks the method:
+Part H §2.1, §3.5.1), and Table 2.8 (§2.3.5.1) picks the method. `hcsecd`
+declares itself **DisplayOnly** (§2.3.2): it can show a number, but needs
+no answer. As initiator, Table 2.8 then gives:
 
-- **Mice** (typically NoInputNoOutput): **Just Works**.
-- **Keyboards** (KeyboardOnly): **Passkey Entry**, the host displays a
-  6-digit passkey and the user types it on the keyboard.
+- **Mice** (typically NoInputNoOutput), and devices with a display:
+  **Just Works**, no user step at all.
+- **Keyboards** (KeyboardOnly or KeyboardDisplay): **Passkey Entry**,
+  "initiator displays, responder inputs": the user types the number on
+  the keyboard, as they type a PIN on a classic keyboard today.
 
-The host offers **KeyboardDisplay** (§2.3.2), requests bonding, and sets
-the Secure Connections flag. LE Secure Connections is used when the device
-supports it, LE legacy pairing otherwise (§2.3.5.1, Tables 2.6 and 2.7).
-Both are needed: many current mice and keyboards are LE legacy only.
-Numeric Comparison (Secure Connections, DisplayYesNo devices) is
-supported in the same way as Passkey Entry, through the agent (below).
+So no device ever needs a yes/no answer from the host (Numeric
+Comparison never arises), and a daemon without a terminal can pair
+everything. `hcsecd` requests bonding and sets the Secure Connections
+flag: LE Secure Connections when the device supports it, LE legacy pairing
+otherwise (§2.3.5.1, Tables 2.6 and 2.7); many current mice and keyboards
+are LE legacy only.
+
+**The passkey cannot come from the config file.** A classic keyboard's
+PIN can be fixed in `hcsecd.conf`, but for LE the spec says the displaying
+device "shall display a randomly generated passkey" and "a new passkey
+shall be generated randomly for each pairing procedure" (§2.3.5.3,
+§2.3.5.6.3). `hcsecd` generates it and **logs it with syslog** at
+`LOG_NOTICE`, the way it reports everything else, for example:
+`hcsecd: Type passkey 042913 and Enter on 'K380' (aa:bb:cc:dd:ee:ff)`.
+The default `syslog.conf` puts `*.notice` in `/var/log/messages`, which is
+readable by every user, so a pairing tool can show the passkey by
+reading the same message, and no other channel is needed. (A `pin` in an LE device's entry is ignored, with a
+warning in the log.)
 
 ### D7. Cryptography from the base system's `libcrypto`
 
@@ -148,30 +189,21 @@ behaviour and refuses LE pairing; already-bonded devices still work, since
 starting encryption needs no cryptography in the host. The controller
 route stays a possible later fallback.
 
-### The agent: showing passkeys
-
-Passkey Entry and Numeric Comparison need the user. `hcsecd` runs as a
-daemon without a terminal, so:
-
-- **D8.** `hcsecd` listens on a UNIX-domain socket (`/var/run/hcsecd.sock`,
-  root and a configurable group). A client starts LE pairing with a device
-  and receives the passkey to display, or the number to confirm, and the
-  result. A small command-line client uses it.
-  Whether the client is a new program or a new `hccontrol` subcommand is
-  open (section 9).
-- Pairing a device nobody asked to pair (it sends a Security Request) is
-  refused unless `hcsecd.conf` allows it for that device (section 7).
-
 ## 5. Keys and device identity
 
-### D9. LE keys in their own file
+### D9. LE keys beside the classic keys
 
 `/var/db/hcsecd.le.keys`, mode 0600, one entry per bonded device:
 identity address and type; the LTK, EDIV, Rand and key size it gave
 (Vol 3 Part H §3.6.2, §3.6.3) or the Secure Connections LTK; whether the
 key is authenticated (MITM) and Secure Connections; the device's IRK
 (§3.6.4) if distributed. The classic `/var/db/hcsecd.keys` format does not
-change.
+change. LE keys cannot simply be added to that file: an older `hcsecd`
+reads any line starting with an address as a classic link key (S2:
+`read_keys_file()` in `hcsecd/parser.y`), so it would load a wrong key for
+that device, and drop the LE lines when it next saves. To the user both
+files are one store, managed by `hcsecd`; forgetting a device (removing
+its entry and keys) works the same for both.
 
 `hcsecd` writes the file when a key is added or removed. Classic link
 keys today are written only on exit and on SIGHUP (K18), so a crash or
@@ -219,16 +251,18 @@ indication (UUID 0x2A05; Part G §7.1) clears the cache.
 
 ## 7. Configuration, compatibly
 
-Existing files and keywords keep their meaning; LE adds optional ones.
+Existing files and keywords keep their meaning.
 
-- **`hcsecd.conf`**: a `device` entry may say `le yes;` to allow LE
-  pairing with that address, and `passkey` handling for keyboards. Entries
-  without it behave exactly as today.
+- **`hcsecd.conf`**: unchanged format. An LE device's entry is an
+  ordinary `device` entry (D8); only `pin` has no meaning for it. If one
+  address has both a classic and an LE identity, the one entry covers
+  both.
 - **`bthidd.conf`**: a `device` entry for an LE device says
   `transport le;` (and `address_type random;` if needed) instead of
   `control_psm`/`interrupt_psm`; its `hid_descriptor` comes from the
   Report Map. `bthidcontrol` gains a GATT query, the LE counterpart of its
-  SDP `query`, which prints such an entry.
+  SDP `query`, which prints such an entry. So adding an LE mouse is the
+  same two entries as adding a classic one today.
 
 ## 8. Reconnection
 
@@ -275,12 +309,11 @@ during a scan; that is left until such a controller is seen.
 
 ## 9. Open questions
 
-1. The pairing client (D8): a new small program, or `hccontrol` subcommands
-   (`hccontrol` today talks only HCI, not to daemons)?
-2. The test mouse's address behaviour after bonding (K10, K20); test in M2.
+1. The test mouse's address behaviour after bonding (K10, K20): deferred
+   until the first pairing in M2.
 
-Decided since the first draft: reconnection (D11) and address resolution
-(D12).
+Decided since the first draft: pairing through the existing `hcsecd`
+steps (D8, revised), reconnection (D11) and address resolution (D12).
 
 ## 10. Kernel changes, each its own reviewable patch
 
@@ -297,7 +330,7 @@ Decided since the first draft: reconnection (D11) and address resolution
 
 - **M2:** the SMP library code with Appendix D test vectors; LE legacy
   and Secure Connections pairing in `hcsecd` with Just Works; key file;
-  starting encryption on reconnection; the agent socket and a client;
+  starting encryption on reconnection; passkeys in syslog;
   kernel fixes K8 and K9. Test: pair the test mouse, reconnect encrypted,
   read HID Information.
 - **M3:** the GATT client in `bthidd` with its cache.

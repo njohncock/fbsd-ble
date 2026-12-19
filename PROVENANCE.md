@@ -366,3 +366,28 @@ the Filter Accept List, cancelling it around socket-requested connections
 and re-arming it afterwards; `hcsecd` maintains the list; no reconnection
 scan. **D12**: address resolution in the controller's resolving list,
 loaded by `hcsecd`, with software resolution (ah) as the fallback.
+
+### K22. How classic pairing works today, and what LE allows (2026-12-19)
+
+S2: `hcsecd` answers PIN Code and Link Key requests from the `device`
+entries in `hcsecd.conf` (`hcsecd/hcsecd.c`, `hcsecd.conf.5`), refuses
+devices without one, and reloads on SIGHUP; `read_keys_file()` in
+`hcsecd/parser.y` reads every line that starts with an address as a
+classic link key. S1, Vol 3, Part H, Table 2.8 (§2.3.5.1): an initiator
+with DisplayOnly IO capability gets Just Works with NoInputNoOutput,
+DisplayOnly and DisplayYesNo responders, and "Passkey Entry: initiator
+displays, responder inputs" with KeyboardOnly and KeyboardDisplay ones,
+so it never needs input. §2.3.5.3 and §2.3.5.6.3: "A new passkey shall be
+generated randomly for each pairing procedure." §3.5.5: Pairing Failed
+reason 0x05, Pairing Not Supported. `/etc/syslog.conf` (stock FreeBSD 15)
+sends `*.notice` to `/var/log/messages`, mode 0644.
+
+### D8 (revised). LE pairing uses the existing hcsecd steps (2026-12-19)
+
+At the user's request, LE pairing is an extension of the existing
+process, not a new one: the same `device` entry in `hcsecd.conf`, the same
+SIGHUP reload, pairing when something connects; no new program, socket or
+command. `hcsecd` declares DisplayOnly, so it never needs an answer, and
+logs the random passkey for keyboards with syslog. Replaces the first
+draft's control socket and pairing client. LE keys stay in their own file
+(D9) because of `read_keys_file()` (K22).

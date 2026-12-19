@@ -62,14 +62,16 @@ the test mouse needs bonding and encryption (K12, D4).
 
 ## M2. LE pairing (SMP)
 
-- Pairing over the SMP channel: LE legacy pairing (Just Works, passkey)
-  and LE Secure Connections (Just Works, passkey, numeric comparison).
+- Pairing over the SMP channel: LE legacy pairing and LE Secure
+  Connections, Just Works and Passkey Entry, with the host as DisplayOnly
+  so it never needs an answer (design D8).
 - Key distribution: store the LTK, IRK and identity address per device.
 - Start encryption (HCI_LE_Enable_Encryption) when a bonded device
   connects; as Central the host never receives the Long Term Key Request
   (PROVENANCE.md, K13).
-- A way to pair from the command line (`hccontrol` or a new small tool),
-  and a way for the user to confirm a number or type a passkey.
+- Pairing the same way as classic devices: a `device` entry in
+  `hcsecd.conf`, SIGHUP, then a connection; the passkey for keyboards
+  logged with syslog (design D8).
 
 ## M3. GATT client
 
