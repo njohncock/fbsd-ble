@@ -4,7 +4,7 @@ The first goal is Bluetooth LE mice and keyboards (HOGP). The milestones
 build on what FreeBSD already has (PROVENANCE.md, K1 and K3): LE connections,
 the ATT and SMP fixed channels as L2CAP sockets, and every HCI event
 visible to a root daemon on a raw HCI socket. What is missing is in user
-space: LE security (SMP, key storage, the Long Term Key Request), a GATT
+space: LE security (SMP, key storage, starting encryption), a GATT
 client, and HOGP in `bthidd`.
 
 Each milestone ends with PROVENANCE.md updated and the change reviewed
@@ -29,11 +29,13 @@ the test mouse needs bonding and encryption (K12, D4).
 
 ## M1. Design
 
+**Drafted 2026-12-19** in `docs/design.md`, for review.
+
 `docs/design.md`, before any code:
 
 - **Where LE security lives.** Probably `hcsecd`: it already owns pairing
-  and keys, and the LE Long Term Key Request arrives on the same raw HCI
-  socket as the PIN and Link Key requests it answers today (K3). It gains
+  and keys, and the LE events it needs arrive on the same raw HCI socket
+  as the PIN and Link Key requests it answers today (K3). It gains
   an SMP side on the SMP fixed channel. Classic behaviour and
   `hcsecd.conf` stay as they are; LE keys go in their own file beside
   `/var/db/hcsecd.keys`, so the existing file format does not change.
@@ -63,8 +65,9 @@ the test mouse needs bonding and encryption (K12, D4).
 - Pairing over the SMP channel: LE legacy pairing (Just Works, passkey)
   and LE Secure Connections (Just Works, passkey, numeric comparison).
 - Key distribution: store the LTK, IRK and identity address per device.
-- Answer the LE Long Term Key Request when a paired device reconnects, and
-  start encryption when the host is the one connecting.
+- Start encryption (HCI_LE_Enable_Encryption) when a bonded device
+  connects; as Central the host never receives the Long Term Key Request
+  (PROVENANCE.md, K13).
 - A way to pair from the command line (`hccontrol` or a new small tool),
   and a way for the user to confirm a number or type a passkey.
 

@@ -36,7 +36,7 @@ so each source must be one whose use cannot stop that.
 |---|---|---|---|---|
 | S1 | Bluetooth Core Specification | **v7.0, version date 2026-11-02** (Core Specification Working Group), 3810 pages. `refs/Core_v7.0.pdf`, SHA-256 `23757eead2262efd99e2a85786e25a60cfa1350db23c448314655258adf80343`. Downloaded by the user from bluetooth.com/specifications on 2026-12-19; not committed. Cited as "Core v7.0, Vol N, Part X, §n". | © Bluetooth SIG; free to read and implement, not to redistribute | In use |
 | S2 | FreeBSD source tree, `main` | commit `0f194ebbc0396b2eb838eeb36275a8ed40bd1529` (2026-12-18), from `https://git.freebsd.org/src.git`, sparse clone of the Bluetooth paths; imported under `freebsd/` | BSD-2-Clause (SPDX lines checked on import: 155 BSD-2-Clause, no other licence, no GPL text) | In use |
-| S2h | FreeBSD git history | `/usr/src` on the development machine (`stable/15` at `06c2e9b7685b`), used only for `git log`; its files are not imported, because that tree carries a local, unpublished patch to `ng_ubt_intel.c` | BSD-2-Clause | In use (history only) |
+| S2h | FreeBSD source on the development machine | `/usr/src` (`stable/15` at `06c2e9b7685b`): used for `git log`, and for reading build files outside the Bluetooth paths (e.g. which base programs link libcrypto). Its files are not imported, because that tree carries a local, unpublished patch to `ng_ubt_intel.c` | BSD-2-Clause | In use (history and reading only) |
 | S3 | Apache NimBLE (`apache/mynewt-nimble`) | not yet fetched; a pinned commit will be recorded when it is | Apache 2.0, with some files under other licences: each file's licence is checked before it is read | Not yet used |
 | S4 | FreeBSD `style(9)` manual page | FreeBSD 15.1 (`man 9 style`) | BSD-2-Clause | In use, for code style |
 | S5 | HID over GATT Profile (HOGP) | **v1.2, version date 2026-04-21** (HID Working Group), 64 pages. `refs/HOGP_v1.2.pdf`, SHA-256 `dd35da33c68ab7a002dd4af5d136511e2721931852ec24fcf351f150f13bfce3`. Downloaded 2026-12-19. | © Bluetooth SIG, as S1 | In use |
@@ -258,3 +258,71 @@ From K12. The HOGP host in `bthidd` bonds with a new device, encrypts the
 link on every connection before enabling notifications, and does not
 depend on a device's leniency (K12's mouse) to read without encryption.
 This makes M2 (SMP and LTK handling) the first implementation milestone.
+
+### K13. In LE, the Central starts encryption (2026-12-19)
+
+S1, Vol 3, Part H, §2.4.4 and §2.4.4.2: the Central's host gives the Link
+Layer the LTK (with EDIV and Rand from LE legacy pairing, zero for Secure
+Connections) and the Central initiates the encrypted session; the
+Peripheral's host is asked for the key. Vol 4, Part E, §7.8.24
+(HCI_LE_Enable_Encryption) is the Central's command; §7.7.65.5 (LE Long
+Term Key Request event) reaches the Peripheral's host. So for HID devices,
+where the computer is Central, the host sends LE Enable Encryption and
+never receives the LTK Request. D3's plan to "answer the Long Term Key
+Request" is corrected by D5.
+
+### K14. The kernel already holds an LE socket until the link is encrypted (2026-12-19)
+
+S2, `sys/netgraph/bluetooth/socket/ng_btsocket_l2cap.c`: with the socket
+option `SO_L2CAP_ENCRYPTED` (`include/ng_btsocket.h`) set, a connect on the
+ATT or SMP channel that completes on an unencrypted link goes to
+`NG_BTSOCKET_L2CAP_W4_ENC_CHANGE` with a timeout; the encryption-change
+handler then marks it connected, or fails it with `EPERM` and disconnects
+if encryption failed. HCI Encryption Change is passed up from `ng_hci`
+(`hci/ng_hci_evnt.c`, `encryption_change()` → `ng_hci_lp_enc_change()`).
+Nothing in user space starts LE encryption today.
+
+### K15. The development adapter's LE security support (2026-12-19)
+
+From `hccontrol read_local_supported_commands` and
+`le_read_local_supported_features` on the AX201 (HCI and LMP 5.2, Intel):
+HCI_LE_Encrypt, HCI_LE_Rand, HCI_LE_Enable_Encryption, the LTK Request
+Reply and Negative Reply, HCI_LE_Read_Local_P-256_Public_Key,
+HCI_LE_Generate_DHKey [v1], the resolving list commands and
+HCI_LE_Set_Address_Resolution_Enable; LE features include LE Encryption,
+LL Privacy, LE Data Packet Length Extension and Remote Public Key
+Validation.
+
+### K16. libcrypto is in the base system and used by base programs (2026-12-19)
+
+S2h: `/usr/include/openssl` (OpenSSL 3.5.9, Apache 2.0) ships with the
+base system, and `usr.sbin` programs including `ppp`, `ntpd`, `bhyve`,
+`pkg`, `certctl` and `auditdistd` link it (`LIBADD` contains `crypto` in
+their Makefiles).
+
+### K17. HOGP routes reports by Report Reference (2026-12-19)
+
+S5a, HIDS v1.1, §2.5.3.2: each Report characteristic has a Report
+Reference descriptor (UUID 0x2908, S5b) holding the Report ID and Report
+Type (input, output, feature), readable without authentication. S5, HOGP
+v1.2, §4.8.1: a host passing reports to a USB HID class driver prepends
+the Report ID to the received data, and removes it from data sent to the
+device. S2: `bthidd`'s `hid_interrupt()` (`usr.sbin/bluetooth/bthidd/
+hid.c`) takes a classic DATA packet `0xa1`, report ID, report.
+
+### K18. hcsecd saves link keys only on exit and SIGHUP (2026-12-19)
+
+S2, `usr.sbin/bluetooth/hcsecd/hcsecd.c`: `dump_keys_file()` is called at
+the end of `main()` and in `sighup()`; a Link Key Notification only
+updates the in-memory list.
+
+### D5–D10. The M1 design (2026-12-19)
+
+`docs/design.md`, from K1–K18 and the sources cited there:
+**D5** `hcsecd` owns LE security (SMP, LE keys, starting encryption as
+Central); **D6** `bthidd` speaks HOGP and feeds reports to the existing
+`hid_interrupt()`; **D7** SMP cryptography from the base system's
+libcrypto, LE pairing disabled in `WITHOUT_OPENSSL` builds; **D8** a
+UNIX-domain socket on `hcsecd` for pairing requests and passkey display;
+**D9** LE keys in `/var/db/hcsecd.le.keys`, written on change; **D10** a
+minimal GATT client inside `bthidd` first. Status: draft, for review.
