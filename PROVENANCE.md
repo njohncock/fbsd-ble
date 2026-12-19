@@ -968,7 +968,7 @@ running it resets the controller.
 
 ### K38. Installed on the test machine (2026-12-19)
 
-`tools/local-install.sh` built `b111695` and installed it over pkgbase
+`tools/local-install.sh` built `5d30b2c` and installed it over pkgbase
 FreeBSD-bluetooth 15.1 (stock files kept in `/var/db/fbsd-ble/stock`),
 with the user's go-ahead. Config: the mouse's `hcsecd.conf` entry,
 `/etc/bluetooth/bthidd.conf` from `bthidcontrol query` (K37),
@@ -1238,7 +1238,7 @@ S2, `sys/netgraph/bluetooth`, read before changing them:
   and `bthidd` ready at 00:42:10: reconnection after idle sleep takes
   about a second. The 30 s wait at 22:46 on 2026-12-19 was not seen
   again and its reason was not logged.
-- **Laptop suspend and resume, 00:49 (on 172f474):** the machine went
+- **Laptop suspend and resume, 00:49 (on 3191838):** the machine went
   into S3 at 00:49:03 with the mouse connected and resumed at 00:49:33.
   On resume the USB bus re-attached `ubt0`, and `bthidd` logged the
   interrupt channel closed (00:49:33); `hcsecd` logged no close reason,
@@ -1298,7 +1298,7 @@ S2, `sys/netgraph/bluetooth`, read before changing them:
   within seconds. A device wanting latency, to save power, asks for it.
 - Not done: answering the Link Layer procedure (unmasking bit 5 and
   replying to the event), and recording LE Connection Update Complete.
-- Built 2026-12-20; installed (2d5c2e0) and live after a reboot at
+- Built 2026-12-20; installed (81257db) and live after a reboot at
   01:19. `hcsecd` re-armed auto-connect at 01:19:43; the mouse
   reconnected and `bthidd` logged "HID over GATT ready" at 01:20:54;
   `hccontrol read_connection_list` showed the LE link open, Central,
