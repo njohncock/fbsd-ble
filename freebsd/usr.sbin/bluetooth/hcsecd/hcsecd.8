@@ -94,7 +94,65 @@ signal to the
 .Nm
 process.
 The user is expected to not modify the link keys file by hand.
+.Ss Bluetooth Low Energy
+When built with
+.Xr crypto 3 ,
+.Nm
+also secures LE connections on which the local device is Central.
+It listens for the LE
+.Dv Connection_Complete ,
+.Dv Encryption_Change ,
+.Dv Encryption_Key_Refresh_Complete ,
+.Dv Disconnection_Complete
+and
+.Dv Command_Status
+HCI events, and opens the Security Manager fixed channel of each such
+connection.
 .Pp
+Only devices with their own entry in the configuration file are paired;
+the default entry does not apply to LE devices, and the
+.Cm key
+and
+.Cm pin
+options are not used for them.
+When an LE device with an entry connects,
+.Nm
+starts encryption with the device's stored keys if it has any, and
+otherwise pairs with it using LE Secure Connections, or LE legacy pairing
+if the device does not support it.
+A device that can enter a passkey is paired with Passkey Entry:
+.Nm
+logs the passkey with
+.Xr syslog 3
+at
+.Dv LOG_NOTICE
+level, as
+.Dq Type passkey 123456 and Enter on 'name' (address) ,
+and the user types it on the device.
+Other devices are paired with Just Works, which gives no protection
+against an attacker who is present during pairing.
+Encryption keys shorter than 16 octets are refused.
+After a failed pairing,
+.Nm
+waits before pairing with the same device again, for twice as long after
+each further failure.
+.Pp
+Keys received from LE devices are saved in the
+.Pa /var/db/hcsecd.le.keys
+file as soon as pairing completes, one line per device.
+As for link keys, the keys of devices that have no entry in the
+configuration file are removed when the file is read.
+If encryption with stored keys fails,
+.Nm
+logs it and does not pair again by itself.
+To pair a device again, remove its line from the LE keys file and send
+.Nm
+the
+.Dv HUP
+signal.
+LE devices that use resolvable private addresses are not yet recognized
+after they change address.
+.Ss Options
 The command line options are as follows:
 .Bl -tag -width indent
 .It Fl d
@@ -110,6 +168,7 @@ Display usage message and exit.
 .Bl -tag -width ".Pa /etc/bluetooth/hcsecd.conf" -compact
 .It Pa /etc/bluetooth/hcsecd.conf
 .It Pa /var/db/hcsecd.keys
+.It Pa /var/db/hcsecd.le.keys
 .It Pa /var/run/hcsecd.pid
 .El
 .Sh SEE ALSO

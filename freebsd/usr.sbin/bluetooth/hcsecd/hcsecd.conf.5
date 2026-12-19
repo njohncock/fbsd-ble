@@ -62,6 +62,15 @@ Each
 .Cm device
 entry defines a link key or PIN code for a remote Bluetooth device.
 Each remote Bluetooth device is identified by its unique BD_ADDR.
+For a Bluetooth Low Energy device, the entry gives permission to pair:
+.Xr hcsecd 8
+pairs only with LE devices that have their own entry, and the
+.Cm key
+and
+.Cm pin
+options are ignored for them.
+The default entry, with BD_ADDR 00:00:00:00:00:00, applies to BR/EDR
+devices only.
 .Pp
 The
 .Cm device

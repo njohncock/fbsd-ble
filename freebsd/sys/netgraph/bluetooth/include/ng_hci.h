@@ -2088,6 +2088,12 @@ typedef struct {
 	u_int8_t	page_scan_rep_mode; /* page scan repetition mode */
 } __attribute__ ((packed)) ng_hci_page_scan_rep_mode_change_ep;
 
+#define NG_HCI_EVENT_ENC_KEY_REFRESH_COMPL	0x30
+typedef struct {
+	u_int8_t	status;     /* 0x00 - success */
+	u_int16_t	con_handle; /* connection handle */
+} __attribute__ ((packed)) ng_hci_enc_key_refresh_compl_ep;
+
 #define	NG_HCI_EVENT_IO_CAPABILITY_REQUEST	0x31
 typedef struct {
 	bdaddr_t	bdaddr;

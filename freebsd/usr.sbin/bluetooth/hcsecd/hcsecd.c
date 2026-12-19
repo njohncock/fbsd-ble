@@ -35,6 +35,7 @@
 #include <bluetooth.h>
 #include <err.h>
 #include <errno.h>
+#include <poll.h>
 #include <signal.h>
 #include <stdarg.h>
 #include <stdio.h>
@@ -43,8 +44,12 @@
 #include <syslog.h>
 #include <unistd.h>
 #include "hcsecd.h"
+#ifdef HCSECD_LE
+#include "le.h"
+#endif
 
 static int	done = 0;
+static volatile sig_atomic_t	hup = 0;
 
 static int process_pin_code_request_event
 	(int sock, struct sockaddr_hci *addr, bdaddr_p bdaddr);
@@ -56,6 +61,8 @@ static int send_link_key_reply
 	(int sock, struct sockaddr_hci *addr, bdaddr_p bdaddr, uint8_t *key);
 static int process_link_key_notification_event
 	(int sock, struct sockaddr_hci *addr, ng_hci_link_key_notification_ep *ep);
+static void reload
+	(void);
 static void sighup
 	(int s);
 static void sigint
@@ -74,6 +81,8 @@ main(int argc, char *argv[])
 	struct ng_btsocket_hci_raw_filter	 filter;
 	char					 buffer[HCSECD_BUFFER_SIZE];
 	ng_hci_event_pkt_t			*event = NULL;
+	struct pollfd				*fds = NULL, *nfds_p;
+	int					 nfds, timeout;
 
 	detach = 1;
 
@@ -125,6 +134,15 @@ main(int argc, char *argv[])
 	bit_set(filter.event_mask, NG_HCI_EVENT_PIN_CODE_REQ - 1);
 	bit_set(filter.event_mask, NG_HCI_EVENT_LINK_KEY_REQ - 1);
 	bit_set(filter.event_mask, NG_HCI_EVENT_LINK_KEY_NOTIFICATION - 1);
+#ifdef HCSECD_LE
+	/* LE connections and their encryption (le.c) */
+	bit_set(filter.event_mask, NG_HCI_EVENT_LE - 1);
+	bit_set(filter.event_mask, NG_HCI_EVENT_ENCRYPTION_CHANGE - 1);
+	bit_set(filter.event_mask, NG_HCI_EVENT_ENC_KEY_REFRESH_COMPL - 1);
+	bit_set(filter.event_mask, NG_HCI_EVENT_DISCON_COMPL - 1);
+	bit_set(filter.event_mask, NG_HCI_EVENT_COMMAND_STATUS - 1);
+	le_init(sock);
+#endif
 
 	if (setsockopt(sock, SOL_HCI_RAW, SO_HCI_RAW_FILTER,
 			(void * const) &filter, sizeof(filter)) < 0)
@@ -137,6 +155,9 @@ main(int argc, char *argv[])
 
 	read_config_file();
 	read_keys_file();
+#ifdef HCSECD_LE
+	le_read_keys();
+#endif
 
 	if (detach) {
 		FILE	*pid = NULL;
@@ -153,6 +174,44 @@ main(int argc, char *argv[])
 
 	event = (ng_hci_event_pkt_t *) buffer;
 	while (!done) {
+		if (hup) {
+			hup = 0;
+			reload();
+		}
+
+		/* The HCI socket, then the SMP channels of LE links */
+		nfds = 1;
+		timeout = INFTIM;
+#ifdef HCSECD_LE
+		nfds += le_nfds();
+		timeout = le_poll_timeout();
+#endif
+		if ((nfds_p = realloc(fds, nfds * sizeof(*fds))) == NULL) {
+			syslog(LOG_ERR, "Could not allocate poll set");
+			exit(1);
+		}
+		fds = nfds_p;
+		fds[0].fd = sock;
+		fds[0].events = POLLIN;
+		fds[0].revents = 0;
+#ifdef HCSECD_LE
+		nfds = 1 + le_fill_pollfds(fds + 1, nfds - 1);
+#endif
+		if (poll(fds, nfds, timeout) < 0) {
+			if (errno == EINTR)
+				continue;
+
+			syslog(LOG_ERR, "Could not poll. %s (%d)",
+					strerror(errno), errno);
+			exit(1);
+		}
+#ifdef HCSECD_LE
+		le_pollfds(fds + 1, nfds - 1);
+		le_timers();
+#endif
+		if ((fds[0].revents & POLLIN) == 0)
+			continue;
+
 		size = sizeof(addr);
 		n = recvfrom(sock, buffer, sizeof(buffer), 0,
 				(struct sockaddr *) &addr, &size);
@@ -188,8 +247,12 @@ main(int argc, char *argv[])
 			break;
 
 		default:
+#ifdef HCSECD_LE
+			le_hci_event(&addr, (uint8_t *) buffer, n);
+#else
 			syslog(LOG_ERR, "Received unexpected HCI event, " \
 					"event=%#x", event->event);
+#endif
 			break;
 		}
 	}
@@ -200,9 +263,13 @@ main(int argc, char *argv[])
 					HCSECD_PIDFILE, strerror(errno), errno);
 
 	dump_keys_file();
+#ifdef HCSECD_LE
+	le_shutdown();
+#endif
 	clean_config();
 	closelog();
 	close(sock);
+	free(fds);
 
 	return (0);
 }
@@ -414,15 +481,28 @@ process_link_key_notification_event(int sock, struct sockaddr_hci *addr,
 	return (0);
 }
 
-/* Signal handlers */
+/*
+ * Reload the configuration and keys.  Done in the main loop, not in the
+ * signal handler, so no list is freed while it is being walked.
+ */
 static void
-sighup(int s)
+reload(void)
 {
-	syslog(LOG_DEBUG, "Got SIGHUP (%d)", s);
+	syslog(LOG_DEBUG, "Reloading after SIGHUP");
 
 	dump_keys_file();
 	read_config_file();
 	read_keys_file();
+#ifdef HCSECD_LE
+	le_read_keys();
+#endif
+}
+
+/* Signal handlers */
+static void
+sighup(int s __unused)
+{
+	hup = 1;
 }
 
 static void

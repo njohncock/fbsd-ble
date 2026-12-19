@@ -62,9 +62,19 @@ the test mouse needs bonding and encryption (K12, D4).
 
 ## M2. LE pairing (SMP)
 
-**In progress.** Done 2026-12-19: the SMP cryptographic functions and
-P-256 in `hcsecd/btsm_crypto.c`, tested against the specification's sample
-data (PROVENANCE.md, D13).
+**In progress.** Written and tested offline, 2026-12-19:
+
+- the SMP cryptographic functions and P-256, `hcsecd/btsm_crypto.c`,
+  against the specification's sample data (PROVENANCE.md, D13);
+- the Security Manager as Central, `hcsecd/btsm.c`, against a simulated
+  device (D16);
+- `hcsecd` itself: LE connections, pairing, encryption with stored keys,
+  the LE key file and the waiting interval after failures
+  (`hcsecd/le.c`, `hcsecd/le_keys.c`; D17, D18).
+
+Still to do: the hardware test with the test mouse, which replaces the
+running `hcsecd` (ask first); recognising devices that change address
+(D12).
 
 - Pairing over the SMP channel: LE legacy pairing and LE Secure
   Connections, Just Works and Passkey Entry, with the host as DisplayOnly

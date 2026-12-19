@@ -14,6 +14,13 @@ CFLAGS+=	-I${.CURDIR}
 
 LIBADD=		bluetooth
 
+# LE pairing needs the SMP cryptography from libcrypto (design D7).
+.if ${MK_OPENSSL} != "no"
+SRCS+=		le.c le_keys.c btsm.c btsm_crypto.c
+CFLAGS+=	-DHCSECD_LE -DOPENSSL_API_COMPAT=0x30000000L
+LIBADD+=	crypto
+.endif
+
 HAS_TESTS=
 SUBDIR.${MK_TESTS}+=	tests
 

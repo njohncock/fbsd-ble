@@ -501,3 +501,95 @@ of failure; the simulated controller checks that both sides derived the
 same STK or LTK. 22 cases, all passing, valgrind clean; two planted bugs
 were caught. The simulation shares this reading of the specification,
 so interoperability is shown only by a real device (M2's hardware test).
+
+### K26. HCI and Security Manager facts used by `hcsecd/le.c` (2026-12-19)
+
+From S1 (Core v7.0):
+
+- Vol 4, Part E, §7.8.24, HCI_LE_Enable_Encryption: Connection_Handle,
+  Random_Number (8 octets), Encrypted_Diversifier (2), Long_Term_Key
+  (16); already in `ng_hci.h` as `ng_hci_le_start_encryption_cp`.
+- §7.7.65.1, LE Connection Complete: Status, Connection_Handle, Role
+  (0x00 Central), Peer_Address_Type, Peer_Address, …
+- §7.7.8 Encryption Change: Status, Connection_Handle,
+  Encryption_Enabled. §7.7.39 Encryption Key Refresh Complete: Status,
+  Connection_Handle; event code 0x30, which `ng_hci.h` lacked and now
+  defines (`NG_HCI_EVENT_ENC_KEY_REFRESH_COMPL`). §7.7.15 Command Status:
+  Status, Num_HCI_Command_Packets, Command_Opcode.
+- Vol 1, Part F, §2.6: error 0x06 is PIN or Key Missing, which a
+  controller reports when the peer has lost the key.
+- Vol 3, Part H, §2.4.4.2 and Table 2.9: for a bonded device, when
+  encryption with the stored key fails, "Notify the user of a security
+  failure. Do not automatically initiate a pairing/bonding procedure."
+- §2.4.6: the Central may answer a Security Request by encrypting,
+  pairing or rejecting, and shall ignore it while its own Pairing Request
+  is unanswered or encryption is starting.
+- §2.3.6: after a failed pairing a waiting interval shall pass before
+  pairing again with the same device; it grows exponentially with each
+  failure, should have a maximum, and shall "exponentially decrease to a
+  minimum when no new failed attempts are made during a certain time
+  period".
+
+### K27. The SMP fixed channel through an L2CAP socket (2026-12-19)
+
+S2, FreeBSD main: `ng_btsocket_l2cap_connect()` in
+`socket/ng_btsocket_l2cap.c` accepts a connect with an LE
+`l2cap_bdaddr_type`, `l2cap_psm` 0 and `l2cap_cid` 4 (ATT) or 6 (SMP),
+and refuses other channel numbers on LE. `ng_btsocket_l2cap_bind()`
+does not check the address type, and only refuses a second bind with the
+same non-zero PSM, so one SMP socket per connection can be bound. In
+`l2cap/ng_l2cap_ulpi.c` a fixed-channel socket's local channel id is the
+connection handle, and received SMP data is delivered with the
+connection handle as its channel, so each socket gets its own link's
+PDUs. `ng_hci_lp_le_con_req()` in `hci/ng_hci_ulpi.c` creates LE
+connections with `own_address_type` 0, the public address.
+
+### D17. LE pairing needs the device's own `hcsecd.conf` entry (2026-12-19)
+
+Chosen by the user from three options. The default entry
+(00:00:00:00:00:00) applies only to BR/EDR devices. For LE there is no
+PIN, so an entry is the permission to pair (D8); letting the default
+entry grant it would make every installation, whose shipped
+`hcsecd.conf` contains a default entry, pair with any LE device the host
+connects to, including connections made only to read a device; using
+the default entry's PIN as an "allow anyone" switch would give the PIN a
+second meaning. A device without its own entry is left alone and its
+Security Request answered with Pairing Not Supported. Documented in
+`hcsecd.8` and `hcsecd.conf.5`.
+
+### D18. LE connections in `hcsecd`: `le.c` and `le_keys.c` (2026-12-19)
+
+- Built only when OpenSSL is (`MK_OPENSSL`, `-DHCSECD_LE`); without it,
+  `hcsecd` is the classic daemon, unchanged. Checked both ways.
+- The raw HCI socket also takes LE Meta, Encryption Change, Key Refresh,
+  Disconnection Complete and Command Status. On an LE Connection Complete
+  with this host as Central, a non-blocking L2CAP socket opens on the SMP
+  fixed channel, bound to the node's public address, because the
+  kernel connects from it (K27). LE connections the kernel did not
+  request do not reach L2CAP yet (K19), so pairing needs connections
+  made through L2CAP sockets until that is fixed.
+- With stored keys: HCI_LE_Enable_Encryption. If that fails, log, with
+  advice for 0x06, and never pair again by ourselves (Table 2.9, K26).
+  Without keys and with an entry (D17): pair. A Security Request is
+  answered with the stored key, or by pairing; a request for MITM
+  protection the stored key lacks does not start a new pairing, because
+  `hcsecd` always asks for MITM itself and would get the same kind of
+  key again.
+- Waiting after failures (§2.3.6): 2 s, doubling to at most 256 s,
+  halved for every 300 s without a failure. During the wait a Security
+  Request gets Pairing Failed, Repeated Attempts. Kept in memory only.
+- The main loop becomes `poll()` over the HCI socket and the SMP sockets,
+  with the Security Manager's 30 s timers as its timeout. SIGHUP now only
+  sets a flag and the reload runs in the main loop, since freeing the
+  configuration and key lists inside the signal handler could race with
+  the loop walking them.
+- `/var/db/hcsecd.le.keys` (D9): text, one line per device, keys in wire
+  order, written at once through a temporary file, `fsync` and `rename`,
+  mode 0600; unknown fields ignored for later versions, invalid lines
+  dropped. Lines are keyed by the address the device connected from and
+  its type; recognising devices that change address (D12) is still to
+  do, and is stated in `hcsecd.8`.
+- Tests: `tests/le_keys_test.c`, 5 cases (round trip, forgetting
+  devices without entries, invalid lines, no file, waiting interval);
+  valgrind clean, two planted bugs caught. `le.c` itself talks to the
+  kernel and is tested on the hardware (M2).
