@@ -1233,6 +1233,11 @@ S2, `sys/netgraph/bluetooth`, read before changing them:
 - **First reason seen (2026-12-20 00:29:17):** "Remote User Terminated
   Connection (0x13)", 16 minutes after the link opened at 00:13:14: the
   mouse ended the link itself; the link was not lost.
+  The user confirms the mouse was idle: this is the mouse's own idle
+  sleep. After a click at about 00:42:08 it was connected at 00:42:09
+  and `bthidd` ready at 00:42:10: reconnection after idle sleep takes
+  about a second. The 30 s wait at 22:46 on 2026-12-19 was not seen
+  again and its reason was not logged.
 
 ### K45. A Peripheral's parameter requests were never applied (2026-12-20)
 
