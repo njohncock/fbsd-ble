@@ -166,6 +166,31 @@ set_autoconnect(int s, int on)
 	    sizeof(a)));
 }
 
+/*
+ * bt_devenum(3) moves one socket from node to node with bind(2) and
+ * connect(2). The second connect(2) disconnects it first, and the raw
+ * HCI disconnect marks the socket unable to send or receive: a write
+ * then fails with EPIPE. The ioctls still work, but commands need a
+ * socket of their own.
+ */
+static int
+on_own_socket(struct bt_devinfo const *di, void *arg,
+    int (*fn)(int, struct bt_devinfo const *, void *))
+{
+	int s;
+
+	s = bt_devopen(di->devname);
+	if (s < 0) {
+		syslog(LOG_ERR, "Could not open '%s'. %s (%d)",
+		    di->devname, strerror(errno), errno);
+		return (0);
+	}
+	(void)(*fn)(s, di, arg);
+	bt_devclose(s);
+
+	return (0);
+}
+
 static int
 sync_node(int s, struct bt_devinfo const *di, void *arg)
 {
@@ -239,6 +264,13 @@ sync_node(int s, struct bt_devinfo const *di, void *arg)
 	return (0);
 }
 
+static int
+sync_node_cb(int s __unused, struct bt_devinfo const *di, void *arg)
+{
+
+	return (on_own_socket(di, arg, sync_node));
+}
+
 /* Bring every node's Filter Accept List and auto-connect up to date. */
 void
 le_accept_sync(void)
@@ -248,7 +280,7 @@ le_accept_sync(void)
 	memset(&want, 0, sizeof(want));
 	le_key_foreach(add_key, &want);
 	qsort(want.e, want.n, sizeof(want.e[0]), entry_cmp);
-	bt_devenum(sync_node, &want);
+	bt_devenum(sync_node_cb, &want);
 	next_check = mono_seconds() + LE_ACCEPT_EVERY;
 }
 
@@ -266,12 +298,19 @@ off_node(int s, struct bt_devinfo const *di, void *arg __unused)
 	return (0);
 }
 
+static int
+off_node_cb(int s __unused, struct bt_devinfo const *di, void *arg)
+{
+
+	return (on_own_socket(di, arg, off_node));
+}
+
 /* hcsecd stops: no background connections it could not encrypt. */
 void
 le_accept_off(void)
 {
 
-	bt_devenum(off_node, NULL);
+	bt_devenum(off_node_cb, NULL);
 }
 
 /* Seconds until the next periodic check. */

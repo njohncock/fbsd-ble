@@ -125,6 +125,12 @@ main(int argc, char *argv[])
 	if (sigaction(SIGHUP, &sa, NULL) < 0)
 		err(1, "Could not sigaction(SIGHUP)");
 
+	/* A write to a dead socket is an error to log, not a reason to die. */
+	memset(&sa, 0, sizeof(sa));
+	sa.sa_handler = SIG_IGN;
+	if (sigaction(SIGPIPE, &sa, NULL) < 0)
+		err(1, "Could not sigaction(SIGPIPE)");
+
 	/* Open socket and set filter */
 	sock = socket(PF_BLUETOOTH, SOCK_RAW, BLUETOOTH_PROTO_HCI);
 	if (sock < 0)

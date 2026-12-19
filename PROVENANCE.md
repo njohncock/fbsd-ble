@@ -1114,3 +1114,25 @@ S2, `sys/netgraph/bluetooth`, read before changing them:
 - The command goes on its own `bt_devopen` socket, not `bt_devenum`'s.
 - `hcsecd` encrypting links that opened before it started would remove
   the cause; that is separate work.
+
+### K41. `bt_devenum(3)`'s socket cannot send; `hcsecd` died of SIGPIPE (2026-12-19)
+
+- **Seen on the first boot of the fbsd-ble kernel (22:00):** `hcsecd`
+  died at start, killed by SIGPIPE, while bringing the Filter Accept
+  List up to date (D23). `le_accept.c` sent HCI commands on the socket
+  `bt_devenum(3)` passes to its callback.
+- **Why:** `bt_devenum` moves one raw HCI socket from node to node with
+  `bind(2)` and `connect(2)`. For a connected socket `soconnectat` first
+  disconnects it (`uipc_socket.c`), and `ng_btsocket_hci_raw_disconnect`
+  calls `soisdisconnected`, which marks it unable to send: a write then
+  fails with EPIPE and raises SIGPIPE. The ioctls do not use the send
+  path and still work. This is stock FreeBSD behaviour, so every
+  `bt_devenum` callback that sends commands needs a socket of its own.
+- **Fixed:** `sync_node` and `off_node` run on a socket from
+  `bt_devopen(3)` for the node, and `hcsecd` ignores SIGPIPE, so a write
+  to a dead socket is logged rather than fatal. `bthidd`'s `cancel_one`
+  (D21) and `disconnect_one` (D24) already open their own.
+- **On hardware:** installed 22:05; `hcsecd` started, logged "LE
+  auto-connect on 'ubt0hci': 1 device(s)", and has run since. The
+  mouse reconnected after being switched off and on (22:07), with
+  bthidd leaving no connect pending, so by auto-connect (D23).
