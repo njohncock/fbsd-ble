@@ -249,6 +249,22 @@ ng_l2cap_lp_con_ind(ng_l2cap_p l2cap, struct ng_mesg *msg)
 	if (con == NULL)
 		return (ENOMEM);
 
+	/*
+	 * An LE connection is already established when it is announced:
+	 * there is nothing to accept (Vol 4 Part E, 7.7.65.1), and the HCI
+	 * node follows LP_ConnectInd with LP_ConnectCfm, which gives the
+	 * connection its handle. Answering with LP_ConnectRsp (as for
+	 * ACL, below) would find no connection waiting for one (K19 in
+	 * fbsd-ble's notes).
+	 */
+	if (ep->link_type == NG_HCI_LINK_LE_PUBLIC ||
+	    ep->link_type == NG_HCI_LINK_LE_RANDOM) {
+		con->state = NG_L2CAP_W4_LP_CON_CFM;
+		ng_l2cap_lp_timeout(con);
+
+		return (0);
+	}
+
 	/* Create and send LP_ConnectRsp event */
 	NG_MKMESSAGE(rsp, NGM_HCI_COOKIE, NGM_HCI_LP_CON_RSP,
 		sizeof(*rp), M_NOWAIT);

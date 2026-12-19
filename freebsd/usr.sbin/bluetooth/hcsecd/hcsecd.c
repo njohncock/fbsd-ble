@@ -157,6 +157,7 @@ main(int argc, char *argv[])
 	read_keys_file();
 #ifdef HCSECD_LE
 	le_read_keys();
+	le_accept_sync();
 #endif
 
 	if (detach) {
@@ -495,6 +496,7 @@ reload(void)
 	read_keys_file();
 #ifdef HCSECD_LE
 	le_read_keys();
+	le_accept_sync();
 #endif
 }
 

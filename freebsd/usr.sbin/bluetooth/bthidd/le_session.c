@@ -34,6 +34,7 @@
  */
 
 #include <sys/param.h>
+#include <sys/ioctl.h>
 #include <sys/queue.h>
 #include <sys/socket.h>
 #include <sys/time.h>
@@ -146,6 +147,134 @@ le_cancel_connect(void)
 {
 
 	bt_devenum(cancel_one, NULL);
+}
+
+/*
+ * LE auto-connect (design D11): with a kernel that keeps a background
+ * connection on the Filter Accept List (which hcsecd fills with the bonded
+ * devices), bthidd leaves no connect pending; it opens a device's session
+ * once the device is connected.
+ */
+
+static int
+autoconnect_one(int s, struct bt_devinfo const *di __unused, void *arg)
+{
+	struct ng_btsocket_hci_raw_node_le_autoconnect	a;
+
+	memset(&a, 0, sizeof(a));
+	if (ioctl(s, SIOC_HCI_RAW_NODE_GET_LE_AUTOCONNECT, &a, sizeof(a)) < 0)
+		return (0);	/* not in this kernel */
+	if (a.le_autoconnect) {
+		*(int *)arg = 1;
+		return (1);
+	}
+	return (0);
+}
+
+/* Whether an adapter auto-connects LE devices. */
+int32_t
+le_autoconnect(void)
+{
+	int	on = 0;
+
+	bt_devenum(autoconnect_one, &on);
+	return (on);
+}
+
+#define	LE_CON_MAX	32
+
+struct find_con {
+	bdaddr_p	bdaddr;
+	int		found;
+};
+
+static int
+connected_one(int s, struct bt_devinfo const *di __unused, void *arg)
+{
+	struct ng_btsocket_hci_raw_con_list	r;
+	ng_hci_node_con_ep			c[LE_CON_MAX];
+	struct find_con				*f = arg;
+	uint32_t				i;
+
+	memset(&r, 0, sizeof(r));
+	r.num_connections = LE_CON_MAX;
+	r.connections = c;
+	if (ioctl(s, SIOC_HCI_RAW_NODE_GET_CON_LIST, &r, sizeof(r)) < 0)
+		return (0);
+	for (i = 0; i < r.num_connections && i < LE_CON_MAX; i++)
+		if ((c[i].link_type == NG_HCI_LINK_LE_PUBLIC ||
+		    c[i].link_type == NG_HCI_LINK_LE_RANDOM) &&
+		    c[i].state == NG_HCI_CON_OPEN &&
+		    bdaddr_same(&c[i].bdaddr, f->bdaddr)) {
+			f->found = 1;
+			return (1);
+		}
+	return (0);
+}
+
+/* Whether an adapter has an open LE connection to bdaddr. */
+int32_t
+le_device_connected(bdaddr_p bdaddr)
+{
+
+	struct find_con	f = { bdaddr, 0 };
+
+	bt_devenum(connected_one, &f);
+	return (f.found);
+}
+
+/* A raw HCI socket for LE Connection Complete events, on every adapter. */
+int32_t
+le_events_open(void)
+{
+	struct ng_btsocket_hci_raw_filter	filter;
+	int					fd;
+
+	fd = socket(PF_BLUETOOTH, SOCK_RAW, BLUETOOTH_PROTO_HCI);
+	if (fd < 0)
+		return (-1);
+	memset(&filter, 0, sizeof(filter));
+	bit_set(filter.packet_mask, NG_HCI_EVENT_PKT - 1);
+	bit_set(filter.event_mask, NG_HCI_EVENT_LE - 1);
+	if (setsockopt(fd, SOL_HCI_RAW, SO_HCI_RAW_FILTER, &filter,
+	    sizeof(filter)) < 0 || fcntl(fd, F_SETFL, O_NONBLOCK) < 0) {
+		close(fd);
+		return (-1);
+	}
+	return (fd);
+}
+
+/*
+ * LE Connection Complete (Vol 4, Part E, 7.7.65.1): Subevent_Code, Status,
+ * Connection_Handle, Role, Peer_Address_Type, Peer_Address, ... Once a
+ * configured LE device is connected (by auto-connect, or by anyone),
+ * open its session: the socket's connect finds the connection there.
+ */
+void
+le_events_read(bthid_server_p srv)
+{
+	uint8_t			 buf[sizeof(ng_hci_event_pkt_t) + NG_HCI_EVENT_PKT_SIZE];
+	ng_hci_event_pkt_t	*ev = (ng_hci_event_pkt_t *)buf;
+	const uint8_t		*p = buf + sizeof(*ev);
+	bdaddr_t		 bdaddr;
+	hid_device_p		 d;
+	ssize_t			 n;
+
+	while ((n = recv(srv->le_events, buf, sizeof(buf), 0)) > 0) {
+		if ((size_t)n < sizeof(*ev) + 1 + 1 + 2 + 1 + 1 + 6 ||
+		    ev->type != NG_HCI_EVENT_PKT ||
+		    ev->event != NG_HCI_EVENT_LE ||
+		    p[0] != NG_HCI_LEEV_CON_COMPL || p[1] != 0 ||
+		    p[4] != NG_HCI_ROLE_MASTER)
+			continue;
+		memcpy(&bdaddr, &p[6], sizeof(bdaddr));
+		d = get_hid_device(&bdaddr);
+		if (d == NULL || !d->le ||
+		    session_by_bdaddr(srv, &bdaddr) != NULL)
+			continue;
+		syslog(LOG_INFO, "%s connected", bt_ntoa(&bdaddr, NULL));
+		client_open(srv, d);
+	}
 }
 
 /* The ATT channel is open: start the GATT client and HOGP. */

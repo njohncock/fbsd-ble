@@ -484,18 +484,37 @@ static int le_connection_complete(ng_hci_unit_p unit, struct mbuf *event)
 	ep = mtod(event, ng_hci_le_connection_complete_ep *);
 	link_type = (ep->address_type)? NG_HCI_LINK_LE_RANDOM :
 	  NG_HCI_LINK_LE_PUBLIC;
+
+	/*
+	 * Whatever initiated it, the controller's pending LE Create
+	 * Connection has ended (Vol 4 Part E, 7.8.12, 7.8.13).
+	 */
+	unit->le_initiating = 0;
+	unit->le_background = 0;
+
 	/*
 	 * Find the first connection descriptor that matches the following:
 	 *
 	 * 1) con->link_type == link_type
 	 * 2) con->state == NG_HCI_CON_W4_CONN_COMPLETE
 	 * 3) con->bdaddr == ep->address
+	 *
+	 * A request still deferred (not sent) is satisfied by a connection
+	 * that the background initiation made to the same device, but a
+	 * failure is not its own.
 	 */
 	LIST_FOREACH(con, &unit->con_list, next)
 		if (con->link_type == link_type &&
 		    con->state == NG_HCI_CON_W4_CONN_COMPLETE &&
 		    bcmp(&con->bdaddr, &ep->address, sizeof(bdaddr_t)) == 0)
 			break;
+
+	if (con != NULL && (con->flags & NG_HCI_CON_LE_DEFERRED)) {
+		if (ep->status != 0)
+			con = NULL;
+		else
+			con->flags &= ~NG_HCI_CON_LE_DEFERRED;
+	}
 
 	/*
 	 * Two possible cases:
@@ -506,12 +525,14 @@ static int le_connection_complete(ng_hci_unit_p unit, struct mbuf *event)
 	 *    then timeout message already went into node's queue. In this case
 	 *    ignore Connection_Complete event and let timeout deal with it.
 	 *
-	 * 2) We do not have connection descriptor. That means upper layer
-	 *    nas not requested this connection , (less likely) we gave up
-	 *    on this connection (timeout) or as node act as slave role.
-	 *    The most likely scenario is that
-	 *    we have received LE_Create_Connection command 
-	 *    from the RAW hook
+	 * 2) We do not have connection descriptor. Upper layers did not
+	 *    request this connection: the background initiation made it
+	 *    (LE auto-connect), an LE_Create_Connection command came from the
+	 *    RAW hook, or we gave up on a request just as it completed.
+	 *    Announce it to the upper layer (LP_ConnectInd) and confirm it
+	 *    at once: an LE connection has no accept step. With
+	 *    NG_HCI_CON_NOTIFY_ACL set, LP_ConnectCfm carries the
+	 *    connection handle up (K19 in fbsd-ble's notes).
 	 */
 
 	if (con == NULL) {
@@ -524,13 +545,10 @@ static int le_connection_complete(ng_hci_unit_p unit, struct mbuf *event)
 			goto out;
 		}
 
-		con->state = NG_HCI_CON_W4_LP_CON_RSP;
-		ng_hci_con_timeout(con);
-
 		bcopy(&ep->address, &con->bdaddr, sizeof(con->bdaddr));
+		con->flags |= NG_HCI_CON_NOTIFY_ACL;
 		error = ng_hci_lp_con_ind(con, uclass);
 		if (error != 0) {
-			ng_hci_con_untimeout(con);
 			ng_hci_free_con(con);
 			goto out;
 		}
@@ -563,6 +581,9 @@ static int le_connection_complete(ng_hci_unit_p unit, struct mbuf *event)
 
 out:
 	NG_FREE_M(event);
+
+	/* The next deferred request, or the background connection again. */
+	ng_hci_le_initiate(unit, 1);
 
 	return (error);
 

@@ -119,6 +119,15 @@ free_key(struct le_key *k)
 }
 
 void
+le_key_foreach(void (*cb)(const struct le_key *, void *), void *arg)
+{
+	struct le_key *k;
+
+	LIST_FOREACH(k, &le_keys, next)
+		(*cb)(k, arg);
+}
+
+void
 le_clean_keys(void)
 {
 

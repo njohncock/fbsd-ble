@@ -63,6 +63,14 @@ time_t		 le_backoff_wait(const bdaddr_t *bdaddr, uint8_t addr_type,
 void		 le_backoff_failed(const bdaddr_t *bdaddr, uint8_t addr_type,
 		    time_t now);
 void		 le_backoff_clear(const bdaddr_t *bdaddr, uint8_t addr_type);
+void		 le_key_foreach(void (*cb)(const struct le_key *, void *),
+		    void *arg);
+
+/* LE auto-connect: the Filter Accept List (le_accept.c, design D11) */
+#define	LE_ACCEPT_EVERY		30	/* seconds between checks */
+void		 le_accept_sync(void);
+void		 le_accept_off(void);
+int		 le_accept_due(void);
 
 /* LE connections (le.c) */
 void		 le_init(int hci_sock);

@@ -78,14 +78,35 @@ client_rescan(bthid_server_p srv)
 		return (0); /* session already active */
 
 	/*
-	 * An LE device cannot connect to us: as Central we always initiate,
-	 * and a connect left pending reaches the device when it next
+	 * An LE device cannot connect to us: as Central we always initiate.
+	 * With LE auto-connect (D11) the controller does, whenever a bonded
+	 * device advertises, and le_events_read() opens the session once it
+	 * is connected; it is opened here only if that was missed. Without
+	 * it, a connect left pending reaches the device when it next
 	 * advertises (D21).
 	 */
+	if (d->le && le_autoconnect() && !le_device_connected(&d->bdaddr))
+		return (0);
+
 	if (!d->new_device && !d->le) {
 		if (d->reconnect_initiate)
 			return (0); /* device will initiate reconnect */
 	}
+
+	return (client_open(srv, d));
+}
+
+/*
+ * Open an outbound session to d.
+ */
+
+int32_t
+client_open(bthid_server_p srv, hid_device_p d)
+{
+	bthid_session_p		s;
+
+	if (connect_in_progress)
+		return (0); /* another connect is still pending */
 
 	syslog(LOG_NOTICE, "Opening outbound session for %s " \
 		"(new_device=%d, reconnect_initiate=%d)",

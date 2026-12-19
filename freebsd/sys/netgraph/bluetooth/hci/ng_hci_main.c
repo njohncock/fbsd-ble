@@ -681,6 +681,35 @@ ng_hci_default_rcvmsg(node_p node, item_p item, hook_p lasthook)
 				*((ng_hci_node_role_switch_ep *)(msg->data));
 			break;
 
+		case NGM_HCI_NODE_GET_LE_AUTOCONNECT:
+			NG_MKRESPONSE(rsp, msg, sizeof(unit->le_autoconnect),
+				M_NOWAIT);
+			if (rsp == NULL) {
+				error = ENOMEM;
+				break;
+			}
+
+			*((ng_hci_node_le_autoconnect_ep *)(rsp->data)) =
+				unit->le_autoconnect;
+			break;
+
+		case NGM_HCI_NODE_SET_LE_AUTOCONNECT:
+			if (msg->header.arglen !=
+					sizeof(ng_hci_node_le_autoconnect_ep)) {
+				error = EMSGSIZE;
+				break;
+			}
+
+			if ((unit->state & NG_HCI_UNIT_READY) !=
+					NG_HCI_UNIT_READY) {
+				error = ENXIO;
+				break;
+			}
+
+			error = ng_hci_le_set_autoconnect(unit,
+			    *((ng_hci_node_le_autoconnect_ep *)(msg->data)));
+			break;
+
 		default:
 			error = EINVAL;
 			break;

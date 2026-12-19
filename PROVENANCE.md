@@ -992,3 +992,73 @@ the first pairing since K28 made by the installed build, and `bthidd`
 logged "HID over GATT ready" 2 s later; the user confirmed the mouse
 works. Nothing of the old address was left in either file or the LE key
 file.
+
+### K40. The kernel's LE connection paths, read for D11 (2026-12-19)
+
+S2, `sys/netgraph/bluetooth`, read before changing them:
+- `ng_hci_lp_le_con_req()` always sends LE Create Connection with
+  `filter_policy = 0` for the one address asked for: no program can ask
+  for the Filter Accept List through a socket.
+- `le_connection_complete()`, for a connection nobody requested, gave the
+  descriptor a connection timeout, sent LP_ConnectInd, then changed its
+  handle and opened it without removing the timeout; and it set no
+  NOTIFY flag, so LP_ConnectCfm never went up. `ng_l2cap_lp_con_ind()`
+  answered with LP_ConnectRsp of link type ACL, which `ng_hci_lp_con_rsp()`
+  matches against nothing (the descriptor is LE, and already open). So
+  the L2CAP connection never got a handle: K19's "Connection does not
+  exist, con_handle=2048". The stray timeout later finds no descriptor
+  with the old handle (an alert, no harm).
+- `ng_hci_process_command_status()` passes no status to
+  `process_le_status()`, which ignores a refused LE Create Connection:
+  the request waits for its connection timeout (K9).
+- The SET ioctls on raw HCI sockets send their node message without
+  waiting (`ng_btsocket_hci_raw_send_ngmsg`); the GET ones wait for the
+  answer (`..._send_sync_ngmsg`).
+- HCI commands from the raw hook join the node's one command queue
+  (`ng_hci_main.c`), behind the node's own.
+- S1 Vol 4 Part E §7.8.12: Initiator_Filter_Policy 0x01 connects to any
+  device on the Filter Accept List, the peer address being ignored;
+  §7.8.13: after a successful LE Create Connection Cancel, an LE
+  Connection Complete event with Unknown Connection Identifier (0x02)
+  follows the Command Complete; Command Disallowed if none is pending;
+  §7.8.16: the list cannot change while an LE Create Connection that uses
+  it is pending (Command Disallowed).
+
+### D23. LE auto-connect: how D11 is built (2026-12-19)
+
+- **The node initiates one LE connection at a time.** `ng_hci` keeps
+  `le_initiating`/`le_background`. A requested connection is created
+  deferred (`NG_HCI_CON_LE_DEFERRED`) and sent by `ng_hci_le_initiate()`
+  when nothing is pending; a pending background connection is cancelled
+  first. Every LE Connection Complete event ends the pending initiation,
+  as does a refused command (K9, which also fails the request at once).
+  Two programs connecting at once used to get Command Disallowed; now
+  the second waits its turn.
+- **K8 in the kernel:** a requested LE connection that times out is
+  cancelled (LE Create Connection Cancel) before its descriptor is freed.
+  `bthidd`'s own cancel (D21) stays, for the stock kernel.
+- **K19:** an LE connection nobody requested is announced
+  (LP_ConnectInd) and confirmed (LP_ConnectCfm, which carries the handle)
+  at once, with no timeout; `ng_l2cap` does not answer LP_ConnectInd for
+  LE links. It stays up with no channels, like any incoming connection.
+- **The setting is a node message**, `NGM_HCI_NODE_{GET,SET}_LE_AUTOCONNECT`
+  (120, 121), with raw-socket ioctls beside role switch's. HCI_Reset and
+  a lost driver clear it.
+- **`hcsecd` owns the Filter Accept List:** bonded devices (an LE key
+  with an LTK) that `hcsecd.conf` lists, checked at start, after a
+  pairing or reload, and every 30 s (which also restores it after an
+  adapter reset). To change it: auto-connect off, GET (so the node has
+  cancelled first), clear and add, retrying Command Disallowed while the
+  cancelled initiation winds down, then on. It switches auto-connect off
+  when it stops, so nothing connects that it could not encrypt.
+- **Background scan: 30 ms in every 60 ms** (0x0030/0x0060), our choice:
+  a woken device is found within a few of its advertising intervals
+  without scanning continuously. Connection parameters as the kernel's
+  requested connections.
+- **`bthidd`** leaves no connect pending while an adapter auto-connects:
+  a raw HCI socket tells it when a configured LE device connects, and it
+  then opens the session (the socket's connect finds the connection). Its
+  rescan also opens one for a device already connected. On a kernel
+  without the setting (the GET ioctl fails) both daemons behave as before.
+- Upstreaming will need `ng_hci(4)` to list the two messages, and
+  `ng_btsocket(4)` the ioctls; not imported here.

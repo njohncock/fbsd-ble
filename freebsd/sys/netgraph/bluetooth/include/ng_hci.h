@@ -686,6 +686,20 @@ typedef u_int16_t	ng_hci_node_packet_mask_ep;
 #define NGM_HCI_NODE_SET_ROLE_SWITCH		119 /* User -> HCI */
 typedef u_int16_t	ng_hci_node_role_switch_ep;
 
+/*
+ * LE auto-connect: while set, the node keeps an LE Create Connection
+ * pending with Initiator_Filter_Policy 0x01 (Vol 4 Part E, 7.8.12), so the
+ * controller connects to whichever device on its Filter Accept List
+ * advertises first. The node cancels it for connections that upper layers
+ * request, and starts it again afterwards. Cleared by HCI_Reset. User
+ * space fills the Filter Accept List; it clears this before changing the
+ * list, since the list cannot change while such a connection is pending
+ * (7.8.16).
+ */
+#define NGM_HCI_NODE_GET_LE_AUTOCONNECT		120 /* HCI -> User */
+#define NGM_HCI_NODE_SET_LE_AUTOCONNECT		121 /* User -> HCI */
+typedef u_int16_t	ng_hci_node_le_autoconnect_ep;
+
 #define	NGM_HCI_NODE_LIST_NAMES			200 /* HCI -> User */
 
 /**************************************************************************

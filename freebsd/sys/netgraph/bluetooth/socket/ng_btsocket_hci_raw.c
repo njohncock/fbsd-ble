@@ -1345,6 +1345,28 @@ ng_btsocket_hci_raw_control(struct socket *so, u_long cmd, void *data,
 			error = EPERM;
 		} break;
 
+	case SIOC_HCI_RAW_NODE_GET_LE_AUTOCONNECT: {
+		struct ng_btsocket_hci_raw_node_le_autoconnect	*p =
+			(struct ng_btsocket_hci_raw_node_le_autoconnect *) data;
+
+		error = ng_btsocket_hci_raw_send_sync_ngmsg(pcb, path,
+				NGM_HCI_NODE_GET_LE_AUTOCONNECT,
+				&p->le_autoconnect, sizeof(p->le_autoconnect));
+		} break;
+
+	case SIOC_HCI_RAW_NODE_SET_LE_AUTOCONNECT: {
+		struct ng_btsocket_hci_raw_node_le_autoconnect	*p =
+			(struct ng_btsocket_hci_raw_node_le_autoconnect *) data;
+
+		if (pcb->flags & NG_BTSOCKET_HCI_RAW_PRIVILEGED)
+			error = ng_btsocket_hci_raw_send_ngmsg(path,
+					NGM_HCI_NODE_SET_LE_AUTOCONNECT,
+					&p->le_autoconnect,
+					sizeof(p->le_autoconnect));
+		else
+			error = EPERM;
+		} break;
+
 	case SIOC_HCI_RAW_NODE_LIST_NAMES: {
 		struct ng_btsocket_hci_raw_node_list_names	*nl =
 			(struct ng_btsocket_hci_raw_node_list_names *) data;

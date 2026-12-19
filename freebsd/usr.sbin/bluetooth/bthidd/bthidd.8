@@ -112,10 +112,17 @@ An LE device must be paired, and the link encrypted, before it is used:
 .Xr hcsecd 8
 does both, for devices that have an entry in
 .Xr hcsecd.conf 5 .
-An LE device cannot connect to the computer by itself, so
+An LE device cannot connect to the computer by itself.
+If the kernel supports LE auto-connect and
+.Xr hcsecd 8
+has switched it on, the adapter connects to a paired device whenever it
+wakes up and advertises, and
 .Nm
-keeps a connection to it pending, and the device is connected when it next
-wakes up and advertises;
+opens its session as soon as it is connected.
+Otherwise
+.Nm
+keeps a connection to the device pending, and the device is connected when
+it next advertises.
 .Cm reconnect_initiate
 has no effect for LE devices.
 The adapter must report LE events: see
@@ -137,7 +144,7 @@ A manual page documenting the format of the
 .Pa /etc/bluetooth/bthidd.conf
 configuration file is needed as well.
 .Pp
-While
+Without LE auto-connect, while
 .Nm
 waits for an LE device, the adapter cannot start other LE connections.
 LE devices that use resolvable private addresses are not recognised after

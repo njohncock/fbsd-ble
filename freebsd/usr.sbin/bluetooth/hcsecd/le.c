@@ -545,6 +545,7 @@ cb_paired(void *arg, const struct btsm_keys *keys)
 		return;
 	}
 	le_key_set(&c->peer, c->peer_type, keys);
+	le_accept_sync();
 }
 
 static void
@@ -696,9 +697,11 @@ le_poll_timeout(void)
 		if ((d = btsm_deadline(c->sm)) != 0 &&
 		    (next == 0 || d < next))
 			next = d;
-	if (next == 0)
-		return (INFTIM);
 	now = mono_now();
+	/* The periodic auto-connect check, at most LE_ACCEPT_EVERY away. */
+	d = now + le_accept_due();
+	if (next == 0 || d < next)
+		next = d;
 
 	return (next <= now ? 0 : (int)(next - now) * 1000);
 }
@@ -713,6 +716,8 @@ le_timers(void)
 	LIST_FOREACH(c, &le_conns, next)
 		if ((d = btsm_deadline(c->sm)) != 0 && d <= now)
 			btsm_timeout(c->sm);
+	if (le_accept_due() == 0)
+		le_accept_sync();
 }
 
 void
@@ -721,5 +726,6 @@ le_shutdown(void)
 
 	while (!LIST_EMPTY(&le_conns))
 		conn_free(LIST_FIRST(&le_conns));
+	le_accept_off();
 	le_clean_keys();
 }

@@ -147,6 +147,15 @@ server_init(bthid_server_p srv)
 	FD_SET(srv->intr, &srv->rfdset);
 	srv->maxfd = max(srv->ctrl, srv->intr);
 
+	/* LE devices that connect by themselves (LE auto-connect, D11) */
+	srv->le_events = le_events_open();
+	if (srv->le_events >= 0) {
+		FD_SET(srv->le_events, &srv->rfdset);
+		srv->maxfd = max(srv->maxfd, srv->le_events);
+	} else
+		syslog(LOG_WARNING, "Could not open HCI socket for LE " \
+			"events. %s (%d)", strerror(errno), errno);
+
 	return (0);
 }
 
@@ -162,6 +171,8 @@ server_shutdown(bthid_server_p srv)
 	close(srv->cons);
 	close(srv->ctrl);
 	close(srv->intr);
+	if (srv->le_events >= 0)
+		close(srv->le_events);
 
 	while (!LIST_EMPTY(&srv->sessions))
 		session_close(LIST_FIRST(&srv->sessions));
@@ -207,6 +218,8 @@ server_do(bthid_server_p srv)
 
 			if (fd == srv->ctrl || fd == srv->intr)
 				server_accept(srv, fd);
+			else if (fd == srv->le_events)
+				le_events_read(srv);
 			else
 				server_process(srv, fd);
 		} else if (FD_ISSET(fd, &wfdset)) {

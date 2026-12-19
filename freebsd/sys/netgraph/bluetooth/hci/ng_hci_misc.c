@@ -166,6 +166,8 @@ ng_hci_unit_clean(ng_hci_unit_p unit, int reason)
 
 	/* Clean up neighbors list */
 	ng_hci_flush_neighbor_cache(unit);
+
+	ng_hci_le_reset(unit);
 } /* ng_hci_unit_clean */
 
 /*

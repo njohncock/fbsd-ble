@@ -52,6 +52,7 @@ struct bthid_server
 	int32_t				 uinput; /* enable evdev support */
 	fd_set				 rfdset; /* read descriptor set */
 	fd_set				 wfdset; /* write descriptor set */
+	int32_t				 le_events; /* LE connections (raw HCI) */
 	LIST_HEAD(, bthid_session)	 sessions;
 };
 
@@ -111,6 +112,11 @@ int32_t		le_output        (bthid_session_p s, const uint8_t *data,
 				  size_t len);
 void		le_timers        (bthid_server_p srv);
 void		le_cancel_connect(void);
+int32_t		le_autoconnect   (void);
+int32_t		le_device_connected(bdaddr_p bdaddr);
+int32_t		le_events_open   (void);
+void		le_events_read   (bthid_server_p srv);
+int32_t		client_open      (bthid_server_p srv, hid_device_p d);
 void		le_free          (bthid_session_p s);
 
 #endif /* ndef _BTHIDD_H_ */

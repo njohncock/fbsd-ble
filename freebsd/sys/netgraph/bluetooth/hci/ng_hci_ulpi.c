@@ -485,13 +485,8 @@ out:
 static int
 ng_hci_lp_le_con_req(ng_hci_unit_p unit, item_p item, hook_p hook, int link_type)
 {
-	struct acl_con_req {
-		ng_hci_cmd_pkt_t	 hdr;
-		ng_hci_le_create_connection_cp	 cp;
-	} __attribute__ ((packed))	*req = NULL;
 	ng_hci_lp_con_req_ep		*ep = NULL;
 	ng_hci_unit_con_p		 con = NULL;
-	struct mbuf			*m = NULL;
 	int				 error = 0;
 
 	ep = (ng_hci_lp_con_req_ep *)(NGI_MSG(item)->data);
@@ -600,38 +595,10 @@ ng_hci_lp_le_con_req(ng_hci_unit_p unit, item_p item, hook_p hook, int link_type
 
 	bcopy(&ep->bdaddr, &con->bdaddr, sizeof(con->bdaddr));
 
-	/* 
-	 * Create HCI command 
-	 */
-
-	MGETHDR(m, M_NOWAIT, MT_DATA);
-	if (m == NULL) {
-		ng_hci_free_con(con);
-		error = ENOBUFS;
-		goto out;
-	}
-
-	m->m_pkthdr.len = m->m_len = sizeof(*req);
-	req = mtod(m, struct acl_con_req *);
-	req->hdr.type = NG_HCI_CMD_PKT;
-	req->hdr.length = sizeof(req->cp);
-	req->hdr.opcode = htole16(NG_HCI_OPCODE(NG_HCI_OGF_LE,
-					NG_HCI_OCF_LE_CREATE_CONNECTION));
-
-	bcopy(&ep->bdaddr, &req->cp.peer_addr, sizeof(req->cp.peer_addr));
-	req->cp.own_address_type = 0;
-	req->cp.peer_addr_type = (link_type == NG_HCI_LINK_LE_RANDOM)? 1:0;
-	req->cp.scan_interval = htole16(4);
-	req->cp.scan_window = htole16(4);
-	req->cp.filter_policy = 0;
-	req->cp.conn_interval_min = htole16(0xf);
-	req->cp.conn_interval_max = htole16(0xf);
-	req->cp.conn_latency = htole16(0);
-	req->cp.supervision_timeout = htole16(0xc80);
-	req->cp.min_ce_length = htole16(1);
-	req->cp.max_ce_length = htole16(1);
-	/* 
-	 * Adust connection state 
+	/*
+	 * Adjust connection state. The LE Create Connection command goes
+	 * out when no other one is pending (ng_hci_le_initiate): a
+	 * background one is cancelled first.
 	 */
 
 	if (hook != unit->sco)
@@ -639,22 +606,17 @@ ng_hci_lp_le_con_req(ng_hci_unit_p unit, item_p item, hook_p hook, int link_type
 	else
 		con->flags |= NG_HCI_CON_NOTIFY_SCO;
 
+	con->flags |= NG_HCI_CON_LE_DEFERRED;
 	con->state = NG_HCI_CON_W4_CONN_COMPLETE;
 	ng_hci_con_timeout(con);
 
-	/* 
-	 * Queue and send HCI command 
-	 */
-
-	NG_BT_MBUFQ_ENQUEUE(&unit->cmdq, m);
-	if (!(unit->state & NG_HCI_UNIT_COMMAND_PENDING))
-		error = ng_hci_send_command(unit);
+	ng_hci_le_initiate(unit, 1);
 out:
 	if (item != NULL)
 		NG_FREE_ITEM(item);
 
 	return (error);
-} /* ng_hci_lp_acl_con_req */
+} /* ng_hci_lp_le_con_req */
 
 /*
  * Process LP_DisconnectReq event from the upper layer protocol
@@ -1413,6 +1375,19 @@ ng_hci_process_con_timeout(node_p node, hook_p hook, void *arg1, int con_handle)
 		break;
 
 	case NG_HCI_CON_W4_CONN_COMPLETE:
+		/*
+		 * K8: an LE Create Connection the controller is still
+		 * working on stays pending there until cancelled (Vol 4
+		 * Part E, 7.8.13), refusing every other one meanwhile. Its
+		 * LE Connection Complete event (0x02, Unknown Connection
+		 * Identifier) then ends the initiation.
+		 */
+		if ((con->link_type == NG_HCI_LINK_LE_PUBLIC ||
+		     con->link_type == NG_HCI_LINK_LE_RANDOM) &&
+		    !(con->flags & NG_HCI_CON_LE_DEFERRED) &&
+		    unit->le_initiating && !unit->le_background)
+			ng_hci_le_cancel(unit);
+
 		ng_hci_lp_con_cfm(con, 0xee);
 		break;
 
@@ -1424,4 +1399,161 @@ ng_hci_process_con_timeout(node_p node, hook_p hook, void *arg1, int con_handle)
 	}
 
 	ng_hci_free_con(con);
+
+	/* A deferred request, or the background connection, may go now. */
+	ng_hci_le_initiate(unit, 1);
 } /* ng_hci_process_con_timeout */
+
+/*
+ * LE connection initiation (D11 in fbsd-ble's design).
+ *
+ * The controller takes one LE Create Connection at a time (Vol 4 Part E,
+ * 7.8.12: Command Disallowed while one is pending). unit->le_initiating says
+ * one of ours is pending there (sent or still queued), and unit->le_background
+ * that it is the background one, with Initiator_Filter_Policy 0x01. Every LE
+ * Connection Complete event ends the pending one, as does a Command Status
+ * event refusing it.
+ */
+
+/* Queue LE Create Connection: to con, or, with con NULL, the background one. */
+static int
+ng_hci_le_send_create(ng_hci_unit_p unit, ng_hci_unit_con_p con)
+{
+	struct le_con_req {
+		ng_hci_cmd_pkt_t		 hdr;
+		ng_hci_le_create_connection_cp	 cp;
+	} __attribute__ ((packed))		*req = NULL;
+	struct mbuf				*m = NULL;
+
+	MGETHDR(m, M_NOWAIT, MT_DATA);
+	if (m == NULL)
+		return (ENOBUFS);
+
+	m->m_pkthdr.len = m->m_len = sizeof(*req);
+	req = mtod(m, struct le_con_req *);
+	bzero(req, sizeof(*req));
+	req->hdr.type = NG_HCI_CMD_PKT;
+	req->hdr.length = sizeof(req->cp);
+	req->hdr.opcode = htole16(NG_HCI_OPCODE(NG_HCI_OGF_LE,
+					NG_HCI_OCF_LE_CREATE_CONNECTION));
+
+	req->cp.own_address_type = 0;
+	if (con != NULL) {
+		bcopy(&con->bdaddr, &req->cp.peer_addr,
+			sizeof(req->cp.peer_addr));
+		req->cp.peer_addr_type =
+			(con->link_type == NG_HCI_LINK_LE_RANDOM)? 1 : 0;
+		req->cp.scan_interval = htole16(4);
+		req->cp.scan_window = htole16(4);
+		req->cp.filter_policy = 0;
+	} else {
+		/*
+		 * The peer address is ignored: the Filter Accept List
+		 * decides. Scanning 30 ms in every 60 ms (units of
+		 * 0.625 ms), so a device that wakes up is found within a
+		 * few advertising events without scanning all the time.
+		 */
+		req->cp.scan_interval = htole16(0x0060);
+		req->cp.scan_window = htole16(0x0030);
+		req->cp.filter_policy = 1;
+	}
+	req->cp.conn_interval_min = htole16(0xf);
+	req->cp.conn_interval_max = htole16(0xf);
+	req->cp.conn_latency = htole16(0);
+	req->cp.supervision_timeout = htole16(0xc80);
+	req->cp.min_ce_length = htole16(1);
+	req->cp.max_ce_length = htole16(1);
+
+	NG_BT_MBUFQ_ENQUEUE(&unit->cmdq, m);
+	unit->le_initiating = 1;
+	unit->le_background = (con == NULL)? 1 : 0;
+
+	if (!(unit->state & NG_HCI_UNIT_COMMAND_PENDING))
+		ng_hci_send_command(unit);
+
+	return (0);
+} /* ng_hci_le_send_create */
+
+/* Queue LE Create Connection Cancel for the pending initiation. */
+void
+ng_hci_le_cancel(ng_hci_unit_p unit)
+{
+	ng_hci_cmd_pkt_t	*hdr = NULL;
+	struct mbuf		*m = NULL;
+
+	MGETHDR(m, M_NOWAIT, MT_DATA);
+	if (m == NULL)
+		return;
+
+	m->m_pkthdr.len = m->m_len = sizeof(*hdr);
+	hdr = mtod(m, ng_hci_cmd_pkt_t *);
+	hdr->type = NG_HCI_CMD_PKT;
+	hdr->length = 0;
+	hdr->opcode = htole16(NG_HCI_OPCODE(NG_HCI_OGF_LE,
+					NG_HCI_OCF_LE_CREATE_CONNECTION_CANCEL));
+
+	NG_BT_MBUFQ_ENQUEUE(&unit->cmdq, m);
+	unit->le_background = 0;
+
+	if (!(unit->state & NG_HCI_UNIT_COMMAND_PENDING))
+		ng_hci_send_command(unit);
+} /* ng_hci_le_cancel */
+
+/*
+ * Start the next LE initiation if none is pending: the oldest deferred
+ * request or, if background is set and auto-connect is on, the background
+ * connection. If the pending one is the background connection and a request
+ * waits, cancel it: its LE Connection Complete event comes back here.
+ */
+void
+ng_hci_le_initiate(ng_hci_unit_p unit, int background)
+{
+	ng_hci_unit_con_p	con = NULL, oldest = NULL;
+
+	if ((unit->state & NG_HCI_UNIT_READY) != NG_HCI_UNIT_READY)
+		return;
+
+	/* New descriptors go at the head of the list: the last is oldest. */
+	LIST_FOREACH(con, &unit->con_list, next)
+		if (con->state == NG_HCI_CON_W4_CONN_COMPLETE &&
+		    (con->flags & NG_HCI_CON_LE_DEFERRED))
+			oldest = con;
+
+	if (unit->le_initiating) {
+		if (oldest != NULL && unit->le_background)
+			ng_hci_le_cancel(unit);
+		return;
+	}
+
+	if (oldest != NULL) {
+		if (ng_hci_le_send_create(unit, oldest) == 0)
+			oldest->flags &= ~NG_HCI_CON_LE_DEFERRED;
+		return;
+	}
+
+	if (background && unit->le_autoconnect)
+		ng_hci_le_send_create(unit, NULL);
+} /* ng_hci_le_initiate */
+
+/* NGM_HCI_NODE_SET_LE_AUTOCONNECT */
+int
+ng_hci_le_set_autoconnect(ng_hci_unit_p unit, int on)
+{
+	unit->le_autoconnect = on? 1 : 0;
+
+	if (on)
+		ng_hci_le_initiate(unit, 1);
+	else if (unit->le_initiating && unit->le_background)
+		ng_hci_le_cancel(unit);
+
+	return (0);
+} /* ng_hci_le_set_autoconnect */
+
+/* The controller has forgotten everything (HCI_Reset, or it went away). */
+void
+ng_hci_le_reset(ng_hci_unit_p unit)
+{
+	unit->le_autoconnect = 0;
+	unit->le_initiating = 0;
+	unit->le_background = 0;
+} /* ng_hci_le_reset */

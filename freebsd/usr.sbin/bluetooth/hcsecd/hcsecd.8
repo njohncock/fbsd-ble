@@ -152,6 +152,19 @@ the
 signal.
 LE devices that use resolvable private addresses are not yet recognized
 after they change address.
+.Pp
+If the kernel supports LE auto-connect,
+.Nm
+puts the bonded LE devices that have an entry in the configuration file on
+each adapter's Filter Accept List and switches auto-connect on, so the
+adapter connects to such a device whenever it advertises, with no program
+waiting for it.
+It checks this when it starts, after a pairing or a
+.Dv HUP
+signal, and every 30 seconds, which restores it after an adapter reset.
+When
+.Nm
+exits it switches auto-connect off.
 .Ss Options
 The command line options are as follows:
 .Bl -tag -width indent

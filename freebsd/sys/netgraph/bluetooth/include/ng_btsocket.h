@@ -191,6 +191,16 @@ struct ng_btsocket_hci_raw_node_role_switch {
 	_IOWR('b', NGM_HCI_NODE_SET_ROLE_SWITCH, \
 		struct ng_btsocket_hci_raw_node_role_switch)
 
+struct ng_btsocket_hci_raw_node_le_autoconnect {
+	ng_hci_node_le_autoconnect_ep	le_autoconnect;
+};
+#define SIOC_HCI_RAW_NODE_GET_LE_AUTOCONNECT \
+	_IOWR('b', NGM_HCI_NODE_GET_LE_AUTOCONNECT, \
+		struct ng_btsocket_hci_raw_node_le_autoconnect)
+#define SIOC_HCI_RAW_NODE_SET_LE_AUTOCONNECT \
+	_IOWR('b', NGM_HCI_NODE_SET_LE_AUTOCONNECT, \
+		struct ng_btsocket_hci_raw_node_le_autoconnect)
+
 /* Get list of HCI node names */
 struct ng_btsocket_hci_raw_node_list_names {
 	u_int32_t	 num_names;
