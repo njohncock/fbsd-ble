@@ -24,7 +24,7 @@
 .\"
 .\" $Id: bthidd.8,v 1.1 2006/09/07 21:36:55 max Exp $
 .\"
-.Dd April 30, 2018
+.Dd December 19, 2026
 .Dt BTHIDD 8
 .Os
 .Sh NAME
@@ -88,6 +88,41 @@ Requires evdev and uinput drivers to be loaded with
 .Xr kldload 8
 or compiled into the kernel.
 .El
+.Sh BLUETOOTH LOW ENERGY DEVICES
+.Nm
+also handles Bluetooth Low Energy (LE) mice, keyboards and other HID
+devices, which use HID over GATT instead of the HID L2CAP channels.
+Their entries in the configuration file have
+.Bd -literal -offset indent
+transport	le;
+address_type	public;	# or random, as bthidcontrol scan shows
+.Ed
+.Pp
+instead of
+.Cm control_psm
+and
+.Cm interrupt_psm ,
+and their
+.Cm hid_descriptor
+is the device's Report Map.
+.Xr bthidcontrol 8
+writes such entries.
+.Pp
+An LE device must be paired, and the link encrypted, before it is used:
+.Xr hcsecd 8
+does both, for devices that have an entry in
+.Xr hcsecd.conf 5 .
+An LE device cannot connect to the computer by itself, so
+.Nm
+keeps a connection to it pending, and the device is connected when it next
+wakes up and advertises;
+.Cm reconnect_initiate
+has no effect for LE devices.
+The adapter must report LE events: see
+.Va le_enable
+in
+.Xr bluetooth.device.conf 5 ,
+on by default.
 .Sh KNOWN LIMITATIONS
 The
 .Nm
@@ -101,16 +136,75 @@ This manual page needs more work.
 A manual page documenting the format of the
 .Pa /etc/bluetooth/bthidd.conf
 configuration file is needed as well.
+.Pp
+While
+.Nm
+waits for an LE device, the adapter cannot start other LE connections.
+LE devices that use resolvable private addresses are not recognised after
+their address changes; pair them again.
 .Sh FILES
 .Bl -tag -width ".Pa /etc/bluetooth/bthidd.conf" -compact
 .It Pa /etc/bluetooth/bthidd.conf
 .It Pa /var/db/bthidd.hids
 .It Pa /var/run/bthidd.pid
 .El
+.Sh EXAMPLES
+Setting up a Bluetooth Low Energy mouse or keyboard, as root:
+.Bl -enum
+.It
+Put the device in pairing mode and find its address:
+.Bd -literal -offset indent
+# bthidcontrol scan
+13:08:ac:00:02:4c  public  mouse         KM BT5.0
+.Ed
+.It
+Allow
+.Xr hcsecd 8
+to pair with it: add an entry to
+.Pa /etc/bluetooth/hcsecd.conf
+.Bd -literal -offset indent
+device {
+	bdaddr	13:08:ac:00:02:4c;
+	name	"KM BT5.0";
+	key	nokey;
+	pin	nopin;
+}
+.Ed
+.Pp
+and restart it:
+.Bd -literal -offset indent
+# sysrc hcsecd_enable=YES
+# service hcsecd restart
+.Ed
+.It
+With the device still in pairing mode, pair it and write its entry for
+.Nm :
+.Bd -literal -offset indent
+# bthidcontrol -a 13:08:ac:00:02:4c query >> /etc/bluetooth/bthidd.conf
+.Ed
+.Pp
+A keyboard may ask for a passkey: it is logged by
+.Xr hcsecd 8
+to
+.Pa /var/log/messages ;
+type it on the keyboard, usually followed by Enter.
+.It
+Start
+.Nm :
+.Bd -literal -offset indent
+# sysrc bthidd_enable=YES
+# service bthidd start
+.Ed
+.El
+.Pp
+From then on the device is connected whenever it wakes up.
 .Sh SEE ALSO
 .Xr kbdmux 4 ,
 .Xr vkbd 4 ,
-.Xr bthidcontrol 8
+.Xr bluetooth.device.conf 5 ,
+.Xr hcsecd.conf 5 ,
+.Xr bthidcontrol 8 ,
+.Xr hcsecd 8
 .Sh AUTHORS
 .An Maksim Yevmenkin Aq Mt m_evmenkin@yahoo.com
 .Sh CAVEATS
@@ -120,6 +214,8 @@ or
 .Dv HUP_CONSUMER
 entries in its descriptor is considered as
 .Dq keyboard .
+Some mice declare keyboard and media key reports they never send, and are
+handled as keyboards too.
 For each
 .Dq keyboard
 Bluetooth HID device,

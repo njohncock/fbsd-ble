@@ -203,6 +203,8 @@ on_service(void *arg, uint16_t start, uint16_t end,
 		return;
 	if (u == UUID_HID_SERVICE)
 		h->info.nservices++;
+	if (u == UUID_BATTERY_SERVICE)
+		h->info.have_battery = 1;
 	if ((u == UUID_HID_SERVICE && h->info.nservices > 1) ||
 	    h->nsvcs == MAX_SERVICES)
 		return;			/* only the first HID Service */

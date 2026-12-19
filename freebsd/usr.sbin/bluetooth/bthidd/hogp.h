@@ -75,6 +75,7 @@ struct hogp_info {
 	uint8_t		country_code;
 	uint8_t		flags;
 	int		nservices;	/* HID Services found */
+	int		have_battery;	/* a Battery Service */
 	int		ninput;		/* Input Reports enabled */
 	int		noutput;
 	const uint8_t	*report_map;	/* if asked for, else NULL */

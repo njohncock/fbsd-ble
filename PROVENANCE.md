@@ -896,3 +896,62 @@ for 120 s while the user used the mouse:
   output reports, vendor 0x1235 product 0xaa22". Two evdev devices
   appeared (`event10`, `event11`: the mouse and the idle keyboard), and the
   user confirmed the pointer moved with the mouse.
+
+### K36. Facts behind `bthidcontrol scan`/`query` and LE at boot (2026-12-19)
+
+- S1, Core v7.0, Vol 4, Part E, §7.7.65.2: HCI_LE_Advertising_Report
+  gives each parameter as an array over Num_Reports reports (all
+  Event_Types, then all Address_Types, Addresses, Data_Lengths, the data
+  of each in turn, all RSSIs). FreeBSD's `ng_hci_le_advreport`
+  (`ng_hci.h`) lays out one report after another, which agrees only when
+  Num_Reports is 1. Event types 0x00, 0x01 are connectable advertising,
+  0x04 a scan response; address types 0 and 2 are public (identity), 1
+  and 3 random (identity). Vol 3, Part C, §11: advertising data is a run
+  of AD structures, Length then AD type and data, ending at a zero Length.
+- S8 (Assigned Numbers) §2.3: AD types 0x02/0x03 lists of 16-bit
+  service UUIDs, 0x08 Shortened and 0x09 Complete Local Name, 0x19
+  Appearance. §2.6.3: Appearance category 0x00F is HID, 0x03C0-0x03FF,
+  with 0x03C1 Keyboard, 0x03C2 Mouse, 0x03C3 Joystick, 0x03C4 Gamepad,
+  0x03C5 Digitizer Tablet, 0x03C7 Digital Pen, 0x03C9 Touchpad, 0x03CA
+  Presentation Remote. §3.4.2: the HID Service is 0x1812.
+- S2: `ng_btsocket_hci_raw.c` lets unprivileged sockets send
+  LE_Set_Scan_Parameters and LE_Set_Scan_Enable and receive LE events,
+  so scanning needs no root; seen: `bthidcontrol scan` as a user listed
+  the test mouse as "13:08:ac:00:02:4c public mouse KM BT5.0" (its
+  advertising carries Appearance 0x03C2).
+- S2: `hccontrol le_enable enable` sets the HCI event mask to
+  NG_HCI_EVENT_MASK_DEFAULT plus the LE Meta event, and the LE event mask
+  to all; nothing did this at boot, so LE (connections, LTK requests,
+  advertising) needed it by hand after every boot or replug.
+  `rc.d/bluetooth`, run by devd for each adapter, configures it with
+  `hccontrol` and is the same in stable/15 and main.
+- `rc.d/bthidd` loads `uinput` (when evdev is on), `kbdmux`, `vkbd` and
+  `ng_btsocket` before starting, and passes `-u` when evdev is on: the
+  `vkbd` failure of K35 came from starting `bthidd` by hand.
+
+### D22. LE in `bthidcontrol`, and LE events at boot (2026-12-19)
+
+Users should not need the development tools (`gattprobe`, `lecancel`,
+`hccontrol le_*`), so LE goes into the commands they already use:
+
+- `bthidcontrol query` handles both kinds of device: it scans 5 s for
+  the address over LE; if seen, it connects to the ATT channel with
+  `SO_L2CAP_ENCRYPTED` (so `hcsecd` pairs it), runs `hogp.c` with the
+  Report Map read, and prints an LE entry (name from the advertising,
+  IDs from PnP ID, `battery_power` from a Battery Service,
+  `normally_connectable` from HID Information); otherwise it falls back
+  to the classic SDP query unchanged. LE first because an LE device is
+  recognised in under a second while advertising, whereas an SDP attempt
+  to an LE-only device costs a page timeout; classic queries pay up to
+  5 s more.
+- A new `bthidcontrol scan` lists LE HID devices nearby (advertising the
+  HID Service or a HID Appearance) with address, address type, kind and
+  name, so users need not read raw `hccontrol le_scan` output.
+- `rc.d/bluetooth` runs `hccontrol le_enable enable` for each adapter,
+  under a new `bluetooth.device.conf` knob `le_enable`, default YES; a
+  refusal only warns, so adapters without LE still start. Imported
+  unchanged first from main (0f194eb) via the GitHub mirror, with
+  `bluetooth.device.conf.5`.
+- Documented in `bthidcontrol(8)`, `bthidd(8)` (a Low Energy section and
+  a four-step EXAMPLES walkthrough), `bluetooth.device.conf(5)`, the
+  sample `bthidd.conf` and README.md.

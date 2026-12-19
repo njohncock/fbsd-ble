@@ -24,7 +24,7 @@
 .\"
 .\" $Id: bthidcontrol.8,v 1.1 2004/02/13 21:44:41 max Exp $
 .\"
-.Dd October 30, 2006
+.Dd December 19, 2026
 .Dt BTHIDCONTROL 8
 .Os
 .Sh NAME
@@ -81,12 +81,42 @@ To get more information about specific command use
 The currently supported node commands in
 .Nm
 are:
-.Pp
-.Bl -tag -width "Forget" -offset indent -compact
+.Bl -tag -width "Forget"
+.It Cm Scan
+List the Bluetooth Low Energy HID devices nearby that are advertising,
+with their addresses, address types, kinds and names.
+Wake the device, or put it in pairing mode, first.
+Takes about 10 seconds; no
+.Fl a
+option is needed.
+Bluetooth BR/EDR (classic) devices are found with
+.Nm hccontrol Cm inquiry
+instead.
 .It Cm Query
+Query the device given with
+.Fl a
+and print its configuration entry for
+.Xr bthidd 8 .
+.Nm
+first looks for the device advertising over Bluetooth Low Energy for up to
+5 seconds.
+If it is found, it is connected over an encrypted link, which makes
+.Xr hcsecd 8
+pair with it if it is not paired yet, so the device needs an entry in
+.Xr hcsecd.conf 5
+first; its descriptor and identity are then read over GATT.
+Otherwise the device is queried over SDP as a Bluetooth BR/EDR device.
+Scanning needs no special privileges.
 .It Cm Dump
+Dump the HID descriptor of a device that has an entry in the
+.Xr bthidd 8
+configuration file, in human readable form.
 .It Cm Known
+List the devices known to
+.Xr bthidd 8 .
 .It Cm Forget
+Mark the device as new to
+.Xr bthidd 8 .
 .El
 .Sh FILES
 .Bl -tag -width ".Pa /etc/bluetooth/bthidd.conf" -compact
@@ -95,7 +125,21 @@ are:
 .El
 .Sh EXIT STATUS
 .Ex -std
-.Sh SEE ALSO
+.Sh EXAMPLES
+Find a Bluetooth Low Energy mouse in pairing mode, then print its
+configuration entry
+(see
 .Xr bthidd 8
+for all the steps):
+.Bd -literal -offset indent
+# bthidcontrol scan
+13:08:ac:00:02:4c  public  mouse         KM BT5.0
+# bthidcontrol -a 13:08:ac:00:02:4c query >> /etc/bluetooth/bthidd.conf
+.Ed
+.Sh SEE ALSO
+.Xr hcsecd.conf 5 ,
+.Xr bthidd 8 ,
+.Xr hccontrol 8 ,
+.Xr hcsecd 8
 .Sh AUTHORS
 .An Maksim Yevmenkin Aq Mt m_evmenkin@yahoo.com

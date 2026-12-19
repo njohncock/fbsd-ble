@@ -51,9 +51,27 @@ The HID reports themselves are in the USB HID format, which FreeBSD's
 Record each document's version and date in PROVENANCE.md (S1, S5–S5c) when it
 arrives.
 
+## Using an LE mouse or keyboard
+
+Once the changed programs are installed, a Low Energy mouse or keyboard is
+set up with the usual Bluetooth tools, as root:
+
+1. Put it in pairing mode and find its address: `bthidcontrol scan`.
+2. Add an entry for it to `/etc/bluetooth/hcsecd.conf` (as for any
+   device; `key nokey; pin nopin;`), then `service hcsecd restart`.
+3. Still in pairing mode:
+   `bthidcontrol -a ADDRESS query >> /etc/bluetooth/bthidd.conf`.
+4. `sysrc bthidd_enable=YES` and `service bthidd start`.
+
+The details are in the EXAMPLES section of `bthidd(8)`.
+
 ## Building and testing
 
-Nothing to build yet: the first milestones are reading and design. Changes
-will be tested by copying the changed files over a FreeBSD source tree and
-building the affected kernel modules and programs there (each Bluetooth
-layer is its own module under `sys/modules/netgraph/bluetooth`).
+The changed programs (`hcsecd`, `bthidd`, `bthidcontrol`) build against
+the installed system: copy each directory into a FreeBSD source tree, or
+next to copies of `usr.sbin/Makefile.inc` and
+`usr.sbin/bluetooth/Makefile.inc`, and run `make` there, adding
+`-I.../freebsd/sys` to `CFLAGS` for the changed kernel headers. The unit
+tests are in each program's `tests/` directory: `make && kyua test`.
+Kernel changes will be built the same way from
+`sys/modules/netgraph/bluetooth`.

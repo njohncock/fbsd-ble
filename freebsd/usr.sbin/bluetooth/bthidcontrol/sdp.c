@@ -476,7 +476,22 @@ hid_query(bdaddr_t *bdaddr, int argc, char **argv)
 	struct hid_device	hd;
 	int			e;
 
+	memset(&hd, 0, sizeof(hd));
 	memcpy(&hd.bdaddr, bdaddr, sizeof(hd.bdaddr));
+
+	/* A Low Energy device is found advertising; else try classic SDP */
+	switch (hid_le_query(&hd)) {
+	case 0:
+		print_hid_device(&hd, stdout);
+		return (OK);
+	case 1:
+		fprintf(stderr, "Not found over Low Energy; trying a classic " \
+			"Bluetooth (SDP) query...\n");
+		break;
+	default:
+		return (FAILED);
+	}
+
 	if (hid_sdp_query(NULL, &hd, &e) < 0) {
 		fprintf(stderr, "Could not perform SDP query on the " \
 			"device %s. %s (%d)\n", bt_ntoa(bdaddr, NULL),
@@ -489,13 +504,28 @@ hid_query(bdaddr_t *bdaddr, int argc, char **argv)
 	return (OK);
 }
 
+static int32_t
+hid_scan(bdaddr_t *bdaddr, int argc, char **argv)
+{
+
+	return (hid_le_scan() == 0 ? OK : FAILED);
+}
+
 struct bthid_command	sdp_commands[] =
 {
 {
+"Scan",
+"List Bluetooth Low Energy HID devices nearby (mice, keyboards and others that\n"\
+"are advertising: wake them or put them in pairing mode first), with the\n"\
+"address to give to the query command.\n",
+hid_scan
+},
+{
 "Query",
-"Perform SDP query to the specified device and print HID configuration entry\n"\
-"for the device. The configuration entry should be appended to the Bluetooth\n"\
-"HID daemon configuration file and the daemon should be restarted.\n",
+"Query the specified device and print HID configuration entry for the device.\n"\
+"A Bluetooth Low Energy device is queried over GATT if it is found advertising,\n"\
+"other devices over SDP. The configuration entry should be appended to the\n"\
+"Bluetooth HID daemon configuration file and the daemon should be restarted.\n",
 hid_query
 },
 { NULL, NULL, NULL }

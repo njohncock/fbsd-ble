@@ -208,6 +208,7 @@ ATF_TC_BODY(setup_mouse, tc)
 	ATF_CHECK_EQ(0, R.error);
 	info = hogp_info(hp);
 	ATF_CHECK_EQ(1, info->nservices);
+	ATF_CHECK(info->have_battery);
 	ATF_CHECK_EQ(4, info->ninput);
 	ATF_CHECK_EQ(1, info->noutput);
 	ATF_CHECK(info->have_pnp);
@@ -291,6 +292,7 @@ ATF_TC_BODY(no_report_ids, tc)
 	setup(0);
 	ATF_REQUIRE_EQ(0, R.error);
 	ATF_CHECK(!hogp_info(hp)->have_pnp);
+	ATF_CHECK(!hogp_info(hp)->have_battery);
 
 	notify(h_report[0], "\x09\x08", 2);
 	ATF_REQUIRE_EQ(3, R.len);
