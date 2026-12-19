@@ -143,12 +143,13 @@ K9 and K19 ran on hardware on 2026-12-19, booted once from a copy of the
 kernel (`/boot/kernel.fbsd-ble`, by `nextboot`): after K41's `hcsecd`
 fix the mouse came back by itself after being switched off and on.
 `bthidd` gives up on a link left unencrypted (D24).
+On 2026-12-19 the machine rebooted onto the installed modules (D25)
+through the stock boot path: `hcsecd` put the mouse on the accept list
+and it reconnected about 1 s after a button press; the `nextboot` kernel
+copy is gone.
 
 Next:
 
-- Reboot onto the installed kernel modules (D25) and check
-  auto-connect comes up from the stock boot path; then remove
-  `/boot/kernel.fbsd-ble`.
 - Test sleep: the mouse sleeping and waking, and the laptop suspending
   and resuming, with auto-connect on.
 - `hcsecd` encrypting links that opened before it started (see M2).
