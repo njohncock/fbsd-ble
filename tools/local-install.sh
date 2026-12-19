@@ -54,6 +54,7 @@ FILES="
 usr/sbin/hcsecd 555 hcsecd $PKG
 usr/sbin/bthidd 555 bthidd $PKG
 usr/sbin/bthidcontrol 555 bthidcontrol $PKG
+usr/sbin/hccontrol 555 hccontrol $PKG
 etc/rc.d/bluetooth 555 bluetooth $PKG
 etc/defaults/bluetooth.device.conf 444 bluetooth.device.conf $PKG
 usr/share/man/man8/hcsecd.8.gz 444 hcsecd.8.gz $PKG
@@ -132,6 +133,7 @@ do_build() {
 	build_prog hcsecd
 	build_prog bthidd
 	build_prog bthidcontrol
+	build_prog hccontrol
 	build_kmods
 	# Without OpenSSL hcsecd builds without LE: make sure it did not
 	nm "$OBJ/tree/usr.sbin/bluetooth/hcsecd/hcsecd.full" |

@@ -1220,3 +1220,13 @@ S2, `sys/netgraph/bluetooth`, read before changing them:
   maximum, §7.8.12) and an 18.75 ms interval, outside HOGP v1.2
   Table 7.4; and `ng_l2cap_process_cmd_urq` answers a Connection
   Parameter Update Request with "accepted" without applying it.
+
+### D27. Small fixes: `hccontrol` names LE links; `hcsecd`'s securing line (2026-12-20)
+
+- `hccontrol read_connection_list` printed every link that was not ACL
+  as "SCO", LE links included. It now uses `hci_link2str()`, which
+  knows the LE link types (`NG_HCI_LINK_LE_PUBLIC`, `_RANDOM`) and
+  prints "LE". `local-install.sh` now installs `hccontrol` too.
+- `hcsecd`'s "Securing the LE link ... which opened before hcsecd could
+  see it" (D26) is logged at LOG_NOTICE, like the close reasons (K44),
+  so that the default `syslog.conf` writes it to `/var/log/messages`.

@@ -497,7 +497,7 @@ open_links_node(int s, struct bt_devinfo const *di, void *arg __unused)
 		if (c->encrypted || c->enc_pending || c->pair_pending ||
 		    btsm_busy(c->sm) || get_key(&c->peer, 1) == NULL)
 			continue;
-		syslog(LOG_INFO, "Securing the LE link to '%s' (%s), which " \
+		syslog(LOG_NOTICE, "Securing the LE link to '%s' (%s), which " \
 		    "opened before " HCSECD_IDENT " could see it", name_of(c),
 		    bt_ntoa(&c->peer, NULL));
 		conn_secure(c);

@@ -314,8 +314,7 @@ hci_read_connection_list(int s, int argc, char **argv)
 "%s\n",
 			hci_bdaddr2str(&r.connections[n].bdaddr),
 			r.connections[n].con_handle,
-			(r.connections[n].link_type == NG_HCI_LINK_ACL)?
-				"ACL" : "SCO",
+			hci_link2str(r.connections[n].link_type),
 			r.connections[n].mode,
 			(r.connections[n].role == NG_HCI_ROLE_MASTER)?
 				"MAST" : "SLAV",

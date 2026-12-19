@@ -42,8 +42,10 @@ char const *
 hci_link2str(int link_type)
 {
 	static char const * const	t[] = {
-		/* NG_HCI_LINK_SCO */ "SCO",
-		/* NG_HCI_LINK_ACL */ "ACL"
+		/* NG_HCI_LINK_SCO */       "SCO",
+		/* NG_HCI_LINK_ACL */       "ACL",
+		/* NG_HCI_LINK_LE_PUBLIC */ "LE",
+		/* NG_HCI_LINK_LE_RANDOM */ "LE"
 	};
 
 	return (link_type >= SIZE(t)? "?" : t[link_type]);
