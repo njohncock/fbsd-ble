@@ -651,3 +651,20 @@ So the bonded mouse kept its address over sleep and wake, which fits the
 guess in `docs/design.md` (one stable address per channel once bonded, a
 new one each time a channel enters pairing mode). One observation; a
 channel switch is still to be tried.
+
+### K30. The mouse's addresses across a channel switch (2026-12-19)
+
+Observed after K29. Switched to its other Bluetooth channel, which has
+no bond, the mouse advertised from `13:08:ac:00:04:81` with Flags `05`
+and the full pairing data (service UUID 0x1812, Appearance, name).
+Switched back to the bonded channel, it advertised again from
+`13:08:ac:00:02:4c` with Flags `04`, and `hcsecd` encrypted the link with
+the stored key at the first attempt, without pairing (443 notifications
+in the 10 s hold).
+
+So each channel has its own address, and a bonded channel keeps its
+address across sleep, wake and channel switches; the addresses seen
+while unbonded changed when a channel entered pairing mode (K10). For
+this mouse, keys stored by connection address are enough, and the IRK
+it does not give is not needed. Devices that do use resolvable private
+addresses still need D12.

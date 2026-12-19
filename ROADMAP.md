@@ -79,9 +79,12 @@ Works) and its key was saved; protected values became readable
 Reconnecting encrypted the link with the saved key, without pairing
 again (K29).
 
-Still to do: what happens to the bonded mouse's address when it switches
-channel (it gives no IRK, K28, D12); fixing the stuck pending connection
-(K8) that a missed connection attempt leaves behind.
+The bonded mouse keeps its address across sleep and channel switches
+(K30), so it needs no IRK.
+
+Still to do: fixing the stuck pending connection (K8) that a missed
+connection attempt leaves behind; address resolution for devices that
+use resolvable private addresses (D12), with a device that does.
 
 - Pairing over the SMP channel: LE legacy pairing and LE Secure
   Connections, Just Works and Passkey Entry, with the host as DisplayOnly
