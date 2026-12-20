@@ -38,8 +38,9 @@ project, ROADMAP.md the plan.
 
 ## Testing on this machine
 
-- FreeBSD 15.1 with a locally patched `ng_ubt` for the Intel AX201
-  (`/usr/src` carries that patch, so it is not a clean base).
+- FreeBSD 15.1 on an Intel AX201; its `ng_ubt` fix (K46) is now in
+  this repository too (`/usr/src` also carries it, so it is not a
+  clean base).
 - Changes that touch the running system (loading modules, editing
   `/etc/bluetooth`, restarting `hcsecd`, resetting the controller) need
   the user's go-ahead first. Never run `hccontrol reset` without asking:

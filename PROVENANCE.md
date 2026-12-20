@@ -1314,3 +1314,45 @@ S2, `sys/netgraph/bluetooth`, read before changing them:
   the user reports the pointer feels the same. Whether the controller
   applied the parameters is not seen: LE Connection Update Complete is
   still not recorded.
+
+### K46. The Intel AX201 never attaches as `ubt0` on FreeBSD 15.1 (2026-12-20)
+
+Sources: S2 (`ng_ubt_intel.c`, `iwmbtfw/main.c`, `/etc/devd/iwmbtfw.conf`)
+and the test laptop.
+
+- **Symptom:** with the firmware package (`iwmbt-firmware`) installed,
+  devd runs `iwmbtfw` for USB `8087:0026` and the firmware loads, but
+  `ubt0` never appears: only `ugen0.5` in `dmesg`.
+- **Cause:** `ng_ubt_intel.c` lists product 0x0026 under
+  `UBT_INTEL_DEVICE_8260`, whose probe accepts the device only if Intel
+  Read Version reports `fw_variant` 0x23 (8260/8265 operational
+  firmware). The AX201 is a newer, TLV-format part like the 9260
+  family: `iwmbtfw` already decides this at run time
+  (`iwmbt_identify_device`: TLV `cnvi_bt` hw_variant ≥ 0x17 means the
+  9260 path), finds hw_variant ≥ 0x17 and image type 0x03, and loads it
+  correctly. The kernel probe has no such check, so it returns ENXIO.
+- **Fix (in `freebsd/sys/netgraph/bluetooth/drivers/ubt/ng_ubt_intel.c`,
+  8 lines):** in the 8260 case, if `fw_variant` is not 0x23, fall back
+  to the 9260 test, `ubt_intel_get_img_type() == 0x03` (operational TLV
+  firmware). Real 8260/8265 devices still match first; devices in
+  bootloader mode are still refused, so `iwmbtfw` still runs.
+- Made on the test laptop on 2026-12-11 and in daily use since;
+  `main` at the import (S2) still has the bug. It belongs upstream as
+  its own small patch, separate from the LE work.
+
+### D29. `local-install.sh` without pkgbase; it installs `ng_ubt` too (2026-12-20)
+
+- The install no longer asks pkg for the stock files' checksums, so it
+  works on systems kept up to date with `freebsd-update` as well as on
+  pkgbase. The first install saves whatever files are in place in
+  `/var/db/fbsd-ble/stock`; every install records the checksum of each
+  file it puts in place in `/var/db/fbsd-ble/installed.sha256`. A later
+  install that finds a file differing from that record takes it as a
+  system update's new stock file and saves it instead of the old.
+- `build` checks that `/usr/src` exists and that its release (from
+  `sys/conf/newvers.sh`) is the running kernel's, and refuses anything
+  but FreeBSD 15.
+- `ng_ubt` is built and installed with the other modules, for K46.
+  `kmod.mk` finds `*_if.m` with a `find` that does not follow links, so
+  `build` passes the list (`__MPATH`) from `/usr/src/sys` itself.
+- Supersedes the pkg-based bookkeeping in D25.
