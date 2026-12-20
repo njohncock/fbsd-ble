@@ -245,11 +245,17 @@ ubt_intel_probe(device_t dev)
 		 */
 		if (ubt_intel_do_hci_request(uaa->device,
 		    NG_HCI_OPCODE(NG_HCI_OGF_VENDOR, 0x05),
-		    &version, sizeof(version)) != USB_ERR_NORMAL_COMPLETION)
-			return (ENXIO);
-		if (version.fw_variant != 0x23)
-			return (ENXIO);
-		break;
+		    &version, sizeof(version)) == USB_ERR_NORMAL_COMPLETION &&
+		    version.fw_variant == 0x23)
+			break;
+		/*
+		 * Some devices sharing these product IDs (e.g. AX201, 0x0026)
+		 * are TLV-based like the 9260 family; iwmbtfw(8) detects this
+		 * at runtime.  Fall back to the TLV image type check.
+		 */
+		if (ubt_intel_get_img_type(uaa->device) == 0x03)
+			break;
+		return (ENXIO);
 
 	case UBT_INTEL_DEVICE_9260:
 		/*
