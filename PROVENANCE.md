@@ -1381,3 +1381,22 @@ and the test laptop.
   enough, since clang's `-Waddress-of-packed-member` warns only when
   such an address becomes a typed pointer, not a `void *` (checked with
   the base system's clang). `<stddef.h>` is no longer needed.
+
+### K47. A classic device still works with fbsd-ble installed (2026-12-20)
+
+- The user's UE BOOM 2 speaker (classic BR/EDR, A2DP, paired with PIN
+  0000 through `hcsecd`'s classic path) reconnected with its stored link
+  key and played audio through `virtual_oss`, on the laptop running
+  fbsd-ble since the 01:19 boot: `ng_hci`, `ng_l2cap` and `ng_btsocket`
+  from 3f11d9e (the kernel code of 7196b9a; the only differences are
+  line wrapping) and `hcsecd`/`bthidd` from 3f11d9e. `ng_ubt` was the
+  laptop's own AX201 patch, the same change as K46.
+- First classic device tried with fbsd-ble installed. Classic HID is
+  still untested.
+
+### D31. `local-install.sh status` works as a user again (2026-12-20)
+
+- D29's `installed.sha256` was made by mktemp(1), mode 0600, so `status`
+  run as a user could not read it, and awk's error stopped the script
+  (`set -e`). The file holds only checksums: `install` now makes it
+  mode 0644, and `status` skips it when it is unreadable.

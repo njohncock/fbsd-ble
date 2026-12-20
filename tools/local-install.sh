@@ -77,7 +77,7 @@ sum() { sha256 -q "$1" 2>/dev/null || echo none; }
 
 # The SHA-256 the last install recorded for /$1, if any
 installed_sum() {
-	[ -f "$SUMS" ] || return 0
+	[ -r "$SUMS" ] || return 0
 	awk -v p="/$1" '$2 == p { print $1 }' "$SUMS"
 }
 
@@ -204,6 +204,7 @@ do_install() {
 		echo "$(sum "/$path") /$path" >> "$new"
 		echo "installed /$path"
 	done
+	chmod 644 "$new"	# checksums only: status works as a user
 	mv "$new" "$SUMS"
 	kldxref /boot/kernel
 	cp "$OBJ/VERSION" "$DB/installed"

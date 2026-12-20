@@ -165,6 +165,7 @@ The details are in the EXAMPLES section of `bthidd(8)`.
 |---|---|
 | Intel AX201 (USB `8087:0026`) | Works, with the `ng_ubt` fix included here. |
 | "KM BT5.0" LE mouse | Works: pairing, encryption, reconnect on click, suspend and resume. |
+| UE BOOM 2 speaker (classic, A2DP) | Works as before: reconnects with its stored link key and plays audio through `virtual_oss`. The first classic device tried with fbsd-ble installed. |
 
 **Intel AX201 on stock FreeBSD 15.1:** the firmware loads but the
 adapter never appears as `ubt0`; `dmesg` shows only a `ugen` device.
@@ -173,6 +174,10 @@ rejects it, although `iwmbtfw` treats it correctly. This repository's
 `ng_ubt` includes an 8-line fix (PROVENANCE.md, K46), installed with
 the other modules, so this works after step 5. The bug is in FreeBSD
 itself and is not specific to LE.
+
+Classic HID devices (keyboards and mice that are not LE) have not been
+tried yet; their code paths are unchanged in the kernel but share some
+of `bthidd`'s session code with LE devices.
 
 Reports from other adapters and devices are welcome: open an issue with
 the output of `dmesg | grep -i ubt`, `bthidcontrol scan` and the
