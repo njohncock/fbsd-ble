@@ -658,6 +658,15 @@ out_of_range(uint8_t *p, size_t *n __unused)
 		le16enc(&p[2], 0x0fff);	/* beyond the requested range */
 }
 
+/* Only the opcode: too short to hold the Length field */
+static void
+opcode_only(uint8_t *p, size_t *n)
+{
+
+	if (p[0] == 0x11 || p[0] == 0x09)
+		*n = 1;
+}
+
 static void
 check_protocol_error(corrupt_fn *fn, int what)
 {
@@ -690,6 +699,8 @@ ATF_TC_BODY(bad_responses, tc)
 	check_protocol_error(backwards_handles, 0);
 	check_protocol_error(wrong_opcode, 1);
 	check_protocol_error(out_of_range, 2);
+	check_protocol_error(opcode_only, 0);
+	check_protocol_error(opcode_only, 2);
 }
 
 ATF_TC_WITHOUT_HEAD(unexpected_response);

@@ -53,7 +53,6 @@
 #include <bluetooth.h>
 #include <errno.h>
 #include <fcntl.h>
-#include <stddef.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -243,8 +242,7 @@ start_encryption(struct le_conn *c, const uint8_t ltk[BTSM_KEY_SIZE],
 	int ret;
 
 	cp.connection_handle = htole16(c->handle);
-	memcpy((uint8_t *)&cp +
-	    offsetof(ng_hci_le_start_encryption_cp, random_number), rand, 8);
+	memcpy(&cp.random_number, rand, sizeof(cp.random_number));
 	cp.encrypted_diversifier = htole16(ediv);
 	memcpy(cp.long_term_key, ltk, sizeof(cp.long_term_key));
 	ret = send_hci_cmd(c, NG_HCI_OCF_LE_START_ENCRYPTION, &cp,

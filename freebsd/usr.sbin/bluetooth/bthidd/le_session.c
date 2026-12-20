@@ -126,12 +126,22 @@ fail:
 }
 
 static int
-cancel_one(int sock __unused, struct bt_devinfo const *di,
-    void *arg __unused)
+cancel_one(int sock, struct bt_devinfo const *di, void *arg __unused)
 {
+	struct ng_btsocket_hci_raw_node_le_autoconnect	a;
 	struct bt_devreq	r;
 	uint8_t			status;
 	int			s;
+
+	/*
+	 * A node that answers for LE auto-connect cancels a stuck LE Create
+	 * Connection itself (K8): a cancel from here could end its
+	 * background connection, or another program's.
+	 */
+	memset(&a, 0, sizeof(a));
+	if (ioctl(sock, SIOC_HCI_RAW_NODE_GET_LE_AUTOCONNECT, &a,
+	    sizeof(a)) == 0)
+		return (0);
 
 	if ((s = bt_devopen(di->devname)) < 0)
 		return (0);
@@ -149,8 +159,9 @@ cancel_one(int sock __unused, struct bt_devinfo const *di,
 /*
  * A failed LE connect may leave HCI_LE_Create_Connection pending in the
  * controller, which then refuses every other LE connection (PROVENANCE.md
- * K8).  Until the kernel cancels it itself, do it here, on every adapter:
- * where none is pending the controller answers Command Disallowed.
+ * K8).  A kernel without fbsd-ble's ng_hci does not cancel it itself, so
+ * do it here, on each adapter whose node is such a kernel's: where none
+ * is pending the controller answers Command Disallowed.
  */
 void
 le_cancel_connect(void)

@@ -584,6 +584,8 @@ got_services(struct gatt_op *op, const uint8_t *p, size_t n)
 	uint16_t h, e, last = 0;
 	size_t len, i;
 
+	if (n < 2)
+		return (GATT_ERR_PROTOCOL);
 	len = p[1];
 	if ((len != 4 + 2 && len != 4 + 16) || n < 2 + len ||
 	    (n - 2) % len != 0)
@@ -611,6 +613,8 @@ got_characteristics(struct gatt_op *op, const uint8_t *p, size_t n)
 	uint16_t h, vh, last = 0;
 	size_t len, i;
 
+	if (n < 2)
+		return (GATT_ERR_PROTOCOL);
 	len = p[1];
 	if ((len != 2 + 5 && len != 2 + 19) || n < 2 + len ||
 	    (n - 2) % len != 0)

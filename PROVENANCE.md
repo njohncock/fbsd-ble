@@ -1356,3 +1356,28 @@ and the test laptop.
   `kmod.mk` finds `*_if.m` with a `find` that does not follow links, so
   `build` passes the list (`__MPATH`) from `/usr/src/sys` itself.
 - Supersedes the pkg-based bookkeeping in D25.
+
+### D30. Three fixes from a code review (2026-12-20)
+
+- **`gatt.c`: Length field read before the PDU length was checked.**
+  `got_services()` and `got_characteristics()` read the Read By Group
+  Type / Read By Type Response's Length octet (Part F 3.4.4.10, 3.4.4.2)
+  before checking that the PDU has one, so a 1-octet response made them
+  read past the PDU. `got_descriptors()` already checked. Both now
+  return a protocol error for a PDU shorter than 2 octets; the
+  `bad_responses` test covers it (`opcode_only`).
+- **`bthidd`: the LE connect cancel no longer runs on a kernel that
+  cancels by itself.** `le_cancel_connect()` (M4) sends HCI_LE_Create_
+  Connection_Cancel to every adapter after a failed LE connect, for
+  kernels where a stuck initiation blocks all others (K8). fbsd-ble's
+  `ng_hci` cancels it itself and keeps its own background initiation
+  (D11), which a cancel from bthidd could end, as it could another
+  program's pending connect. `cancel_one()` now skips a node that
+  answers `SIOC_HCI_RAW_NODE_GET_LE_AUTOCONNECT`: that ioctl and the K8
+  cancel come with the same `ng_hci`. Stock kernels keep the old
+  behaviour.
+- **`hcsecd/le.c`: Random_Number copied without `offsetof`.** The field
+  is a `u_int64_t` in a packed struct; `memcpy(&cp.random_number, …)` is
+  enough, since clang's `-Waddress-of-packed-member` warns only when
+  such an address becomes a typed pointer, not a `void *` (checked with
+  the base system's clang). `<stddef.h>` is no longer needed.
