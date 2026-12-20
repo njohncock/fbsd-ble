@@ -29,6 +29,7 @@ devices (Secure Simple Pairing).
 | `freebsd/` | FreeBSD's Bluetooth sources, laid out as in the FreeBSD tree, imported unchanged from `main` (PROVENANCE.md, S2) in the first commit. Changes are made here, so `git diff <import commit>` is the patch set for FreeBSD. |
 | `PROVENANCE.md` | Sources, exclusions, and the log of what was learned and decided from which source. |
 | `ROADMAP.md` | The plan, in milestones. |
+| `fbsd-ble-stack-changes.html` | A diagram of the FreeBSD Bluetooth stack showing what fbsd-ble changes, adds and plans. One self-contained page. |
 | `docs/` | Notes and designs. |
 | `refs/` | The specifications, downloaded by hand. Not committed: they are © Bluetooth SIG and may not be redistributed. |
 
