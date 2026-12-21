@@ -1498,3 +1498,12 @@ and the test laptop.
   kept), a missing file. All bthidd tests pass (33).
 - README: the unit test command took `$PWD` after `cd`, so the tests were
   built with the system's kernel headers instead of `freebsd/sys`.
+- On the test laptop (64e21d3 installed, then `bthidd` restarted once):
+  a SIGHUP logged "Re-reading /etc/bluetooth/bthidd.conf", closed no
+  session, and the mouse and keyboard carried on. Then the K580 was
+  removed from `bthidd.conf` and `hcsecd.conf` (its link closed first),
+  `bthidd` re-read the file, and the K580 was paired again and its new
+  entry added: on that SIGHUP, the keyboard's session opened in the same
+  second and was ready one second later, and the mouse's session stayed
+  open throughout, all in the one `bthidd` process. The K580 took a new
+  random address (e8:9d:2b:27:c5:01) on pairing again.
