@@ -479,7 +479,7 @@ hid_query(bdaddr_t *bdaddr, int argc, char **argv)
 	memset(&hd, 0, sizeof(hd));
 	memcpy(&hd.bdaddr, bdaddr, sizeof(hd.bdaddr));
 
-	/* A Low Energy device is found advertising; else try classic SDP */
+	/* A connected or advertising Low Energy device; else classic SDP */
 	switch (hid_le_query(&hd)) {
 	case 0:
 		print_hid_device(&hd, stdout);
@@ -523,8 +523,8 @@ hid_scan
 {
 "Query",
 "Query the specified device and print HID configuration entry for the\n"\
-"device. A Bluetooth Low Energy device is queried over GATT if it is found\n"\
-"advertising, other devices over SDP. The configuration entry should be\n"\
+"device. A Bluetooth Low Energy device is queried over GATT if it is\n"\
+"already connected or found advertising, other devices over SDP. The configuration entry should be\n"\
 "appended to the Bluetooth HID daemon configuration file and the daemon\n"\
 "should be restarted.\n",
 hid_query

@@ -34,13 +34,16 @@
 
 #include <sys/param.h>
 #include <sys/endian.h>
+#include <sys/ioctl.h>
 #include <sys/queue.h>
+#include <sys/select.h>
 #include <sys/socket.h>
 #define L2CAP_SOCKET_CHECKED
 #include <bluetooth.h>
 #include <errno.h>
 #include <fcntl.h>
 #include <poll.h>
+#include <signal.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -50,6 +53,7 @@
 
 #include "bthid_config.h"
 #include "bthidcontrol.h"
+#include "bthidd.h"
 #include "gatt.h"
 #include "hogp.h"
 
@@ -390,6 +394,77 @@ cancel_cb(int sock __unused, struct bt_devinfo const *di,
 	return (0);
 }
 
+/*
+ * An open LE link to the device, on any adapter.  A connected device does
+ * not advertise, so a scan would not find it (PROVENANCE.md, K48).  The
+ * link type gives the address type (NG_HCI_LINK_LE_PUBLIC or _RANDOM).
+ */
+struct le_link {
+	bdaddr_t	addr;
+	uint8_t		addr_type;
+	int		found;
+};
+
+static int
+link_cb(int sock __unused, struct bt_devinfo const *di, void *arg)
+{
+	struct le_link				*lk = arg;
+	struct ng_btsocket_hci_raw_con_list	 r;
+	ng_hci_node_con_ep			*c;
+	uint32_t				 i;
+	int					 s;
+
+	if ((s = bt_devopen(di->devname)) < 0)
+		return (0);
+	memset(&r, 0, sizeof(r));
+	r.num_connections = NG_HCI_MAX_CON_NUM;
+	r.connections = calloc(NG_HCI_MAX_CON_NUM, sizeof(*c));
+	if (r.connections != NULL &&
+	    ioctl(s, SIOC_HCI_RAW_NODE_GET_CON_LIST, &r) == 0) {
+		for (i = 0; i < r.num_connections; i++) {
+			c = &r.connections[i];
+			if ((c->link_type == NG_HCI_LINK_LE_PUBLIC ||
+			    c->link_type == NG_HCI_LINK_LE_RANDOM) &&
+			    c->state == NG_HCI_CON_OPEN &&
+			    memcmp(&c->bdaddr, &lk->addr,
+			    sizeof(lk->addr)) == 0) {
+				lk->addr_type =
+				    c->link_type == NG_HCI_LINK_LE_RANDOM ?
+				    BDADDR_LE_RANDOM : BDADDR_LE_PUBLIC;
+				lk->found = 1;
+				break;
+			}
+		}
+	}
+	free(r.connections);
+	bt_devclose(s);
+	return (lk->found);
+}
+
+/*
+ * Whether bthidd has the device: it is in the configuration file and
+ * bthidd is running.  The kernel tells ATT sockets apart only by link
+ * (ng_btsocket_l2cap_pcb_by_cid()), so a second one on that link would
+ * take answers meant for bthidd's.
+ */
+static int
+bthidd_has(const bdaddr_t *addr)
+{
+	FILE	*f;
+	int	 pid = 0, configured = 0;
+
+	if (read_config_file() == 0) {
+		configured = get_hid_device((bdaddr_p)addr) != NULL;
+		clean_config();
+	}
+	if (!configured || (f = fopen(BTHIDD_PIDFILE, "r")) == NULL)
+		return (0);
+	if (fscanf(f, "%d", &pid) != 1)
+		pid = 0;
+	fclose(f);
+	return (pid > 0 && (kill(pid, 0) == 0 || errno == EPERM));
+}
+
 /* The ATT channel, encrypted (SO_L2CAP_ENCRYPTED, PROVENANCE.md K14) */
 static int
 connect_att(const bdaddr_t *addr, uint8_t addr_type)
@@ -491,15 +566,17 @@ static const struct gatt_ops	gops = { link_send, link_value };
 static const struct hogp_ops	hops = { link_ready, link_report };
 
 /*
- * Query a Low Energy HID device.  Returns 0 with hd filled in, 1 if the
- * device was not seen advertising (it may be a classic one), or -1 with
- * a message printed.
+ * Query a Low Energy HID device, over its open LE link if it has one, or
+ * else by finding it advertising and connecting.  Returns 0 with hd
+ * filled in, 1 if it has no LE link and was not seen advertising (it may
+ * be a classic one), or -1 with a message printed.
  */
 int
 hid_le_query(struct hid_device *hd)
 {
 	struct scan		 sc;
 	struct adv		*f;
+	struct le_link		 lk;
 	struct link		 l;
 	struct gatt_client	*gc = NULL;
 	struct hogp		*hp = NULL;
@@ -513,6 +590,27 @@ hid_le_query(struct hid_device *hd)
 	memset(&sc, 0, sizeof(sc));
 	sc.report = want_report;
 	memcpy(&sc.want.addr, &hd->bdaddr, sizeof(sc.want.addr));
+	f = &sc.want;
+
+	memset(&lk, 0, sizeof(lk));
+	memcpy(&lk.addr, &hd->bdaddr, sizeof(lk.addr));
+	bt_devenum(link_cb, &lk);
+	if (lk.found) {
+		if (bthidd_has(&hd->bdaddr)) {
+			fprintf(stderr, "%s is connected and in use by " \
+			    "bthidd, which has it in %s.\nTo query it " \
+			    "again, stop bthidd first.\n",
+			    bt_ntoa(&hd->bdaddr, NULL), config_file);
+			return (-1);
+		}
+		f->addr_type = lk.addr_type;
+		fprintf(stderr, "%s is already connected over Bluetooth " \
+		    "Low Energy (%s address); querying it over that " \
+		    "link...\n", bt_ntoa(&hd->bdaddr, NULL),
+		    f->addr_type == BDADDR_LE_RANDOM ? "random" : "public");
+		goto connect;
+	}
+
 	sc.end = time(NULL) + SCAN_SECONDS;
 	fprintf(stderr, "Looking for %s over Bluetooth Low Energy...\n",
 	    bt_ntoa(&hd->bdaddr, NULL));
@@ -527,12 +625,12 @@ hid_le_query(struct hid_device *hd)
 			    sc.error);
 		return (1);
 	}
-	f = &sc.want;
 	fprintf(stderr, "Found \"%s\" (%s address). Connecting; if it is " \
 	    "not paired yet, hcsecd pairs it now...\n",
 	    f->name[0] != '\0' ? f->name : "no name",
 	    f->addr_type == BDADDR_LE_RANDOM ? "random" : "public");
 
+connect:
 	memset(&l, 0, sizeof(l));
 	if ((l.s = connect_att(&hd->bdaddr, f->addr_type)) < 0) {
 		fprintf(stderr, "Could not connect to %s with an encrypted " \
@@ -583,7 +681,11 @@ hid_le_query(struct hid_device *hd)
 	free(map);
 	if (hd->desc == NULL)
 		goto out;
+	/* Over an open link there is no advertising, so no name */
 	hd->name = f->name[0] != '\0' ? strdup(f->name) : NULL;
+	if (hd->name == NULL)
+		fprintf(stderr, "The device's name is not known: edit the " \
+		    "name line of the entry.\n");
 	hd->vendor_id = info->vendor_id;
 	hd->product_id = info->product_id;
 	hd->version = info->version;

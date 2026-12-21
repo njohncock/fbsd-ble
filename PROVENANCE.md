@@ -1420,10 +1420,8 @@ and the test laptop.
   After it was added to `bthidd.conf` and `bthidd` restarted: "HID over
   GATT ready ... 4 input, 2 output reports". Typing and the Mute key
   work. Caps Lock changes the system's state (the laptop's own Caps Lock
-  light follows it), but the K580 shows no light; whether it has one is
-  not confirmed, and `bthidd` ignores the result of the LED write
-  (`kbd_status_changed()`, `le_output()`), so a failed write would leave
-  no trace.
+  light follows it). The K580 has no Caps Lock light (the user, who
+  owns it), so its LED output report could not be checked on it.
 - Switched off, the link closed on the supervision timeout ("Connection
   Timeout (0x08)"); switched on again, LE auto-connect brought it back
   and the session was ready again 4 s after the close, without pairing
@@ -1432,5 +1430,29 @@ and the test laptop.
   its advertising. A connected device does not advertise, so after
   `hcsecd` has connected it (it adds a paired device to LE auto-connect
   at once), `query` reports it as not found over LE and fails on the
-  SDP fallback, "Host is down (64)". To do: use an existing LE link to
-  the address, and log a failed LED write.
+  SDP fallback, "Host is down (64)". Fixed in D32.
+
+### D32. `bthidcontrol query` uses an open LE link (2026-12-21)
+
+- K48's gap. `query` first asks each adapter for its connection list
+  (`SIOC_HCI_RAW_NODE_GET_CON_LIST`, as `hccontrol read_connection_list`
+  does; no root needed). An open LE link to the address gives the
+  address type through its link type, `NG_HCI_LINK_LE_PUBLIC` or
+  `NG_HCI_LINK_LE_RANDOM` (S2, `ng_hci_evnt.c` sets it from the
+  connection event's Peer_Address_Type), and `query` opens its ATT
+  socket on that link, as `bthidd` does for a link `hcsecd` connected.
+  Only then does it scan, as before.
+- S2, `ng_btsocket_l2cap.c`: data on the ATT channel goes to the first
+  socket with that link's connection handle as its channel ID
+  (`ng_btsocket_l2cap_pcb_by_cid()`), so a second ATT socket on a link
+  would take answers meant for the first. `query` therefore refuses a
+  connected device that `bthidd` has in its configuration file while
+  `bthidd` runs (its pid file names a live process), and says to stop
+  `bthidd` first.
+- No advertising means no name: the entry then has the parser's
+  "No Name", and `query` says to edit it. Reading the GAP Device Name
+  characteristic would fill it in; not done.
+- Tested on the K580 (K48): with `bthidd` running, `query` refused with
+  the message above. With `bthidd` stopped and the keyboard still
+  connected, it printed an entry identical to the one from pairing
+  apart from the name.

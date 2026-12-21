@@ -165,7 +165,7 @@ The details are in the EXAMPLES section of `bthidd(8)`.
 |---|---|
 | Intel AX201 (USB `8087:0026`) | Works, with the `ng_ubt` fix included here. |
 | "KM BT5.0" LE mouse | Works: pairing, encryption, reconnect on click, suspend and resume. |
-| Logitech K580 LE keyboard | Works: passkey pairing (LE legacy), typing, media keys, reconnect after switching it off and on. Caps Lock reaches the system; the keyboard shows no Caps Lock light, and whether it has one is not confirmed. Suspend and resume not yet tried. |
+| Logitech K580 LE keyboard | Works: passkey pairing (LE legacy), typing, media keys, reconnect after switching it off and on. It has no Caps Lock light. Suspend and resume not yet tried. |
 | UE BOOM 2 speaker (classic, A2DP) | Works as before: reconnects with its stored link key and plays audio through `virtual_oss`. The first classic device tried with fbsd-ble installed. |
 
 **Intel AX201 on stock FreeBSD 15.1:** the firmware loads but the
@@ -178,11 +178,9 @@ itself and is not specific to LE.
 
 **Pairing a keyboard:** type the passkey within 30 seconds, or the
 pairing times out and `query` fails; run it again for a new passkey.
-`bthidcontrol query` finds an LE device only while it advertises. Once
-the device is connected, for example by `hcsecd` right after pairing,
-`query` reports it as not found over LE, then fails on its classic
-fallback ("Host is down"). So keep the output of the `query` run that
-paired the device; a fix is planned (PROVENANCE.md, K48).
+`query` run again on a device that is already connected uses that link,
+but cannot learn its name: edit the `name` line it prints. It refuses a
+device that `bthidd` is using; stop `bthidd` first.
 
 Classic HID devices (keyboards and mice that are not LE) have not been
 tried yet; their code paths are unchanged in the kernel but share some

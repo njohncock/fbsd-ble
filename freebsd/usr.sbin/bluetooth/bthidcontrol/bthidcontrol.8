@@ -97,8 +97,26 @@ Query the device given with
 .Fl a
 and print its configuration entry for
 .Xr bthidd 8 .
+If the device already has an open Bluetooth Low Energy link, for example
+because
+.Xr hcsecd 8
+connected it after pairing, it is queried over that link.
+A connected device does not advertise its name, so the entry then has
+.Dq No Name ;
+edit its
+.Cm name
+line.
+If
+.Xr bthidd 8
+is running and has the device in its configuration file, it uses the
+link, and
 .Nm
-first looks for the device advertising over Bluetooth Low Energy for up to
+refuses: stop
+.Xr bthidd 8
+first.
+Otherwise
+.Nm
+looks for the device advertising over Bluetooth Low Energy for up to
 5 seconds.
 If it is found, it is connected over an encrypted link, which makes
 .Xr hcsecd 8
