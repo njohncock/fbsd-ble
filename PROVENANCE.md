@@ -1400,3 +1400,37 @@ and the test laptop.
   run as a user could not read it, and awk's error stopped the script
   (`set -e`). The file holds only checksums: `install` now makes it
   mode 0644, and `status` skips it when it is unreadable.
+
+### K48. An LE keyboard works: the Logitech K580 (2026-12-21)
+
+- Installed build: 7196b9a for every daemon and module (`local-install.sh
+  status`), unchanged since K47.
+- `bthidcontrol scan` showed it with a random address. With an
+  `hcsecd.conf` entry and `hcsecd` restarted, `bthidcontrol query` ran
+  SMP: `hcsecd` logged a passkey, and typing it on the keyboard paired
+  it with "LE legacy pairing, unauthenticated, 16-octet key". The
+  keyboard chose legacy pairing. S1, Vol 3, Part H, Table 2.8: Passkey
+  Entry in LE legacy pairing gives an Unauthenticated key, so the log is
+  right. A first try, with the passkey not typed in time, ended in
+  `hcsecd`'s 30 s timeout (§3.4); the second run, with a new passkey,
+  paired.
+- The Report Map: vendor 0x046d, product 0xb35a; a keyboard (report 1,
+  with the five LED outputs), Consumer Control (3), System Control (4)
+  and a vendor collection, page 0xff43 (17), which `bthidd` ignores.
+  After it was added to `bthidd.conf` and `bthidd` restarted: "HID over
+  GATT ready ... 4 input, 2 output reports". Typing and the Mute key
+  work. Caps Lock changes the system's state (the laptop's own Caps Lock
+  light follows it), but the K580 shows no light; whether it has one is
+  not confirmed, and `bthidd` ignores the result of the LED write
+  (`kbd_status_changed()`, `le_output()`), so a failed write would leave
+  no trace.
+- Switched off, the link closed on the supervision timeout ("Connection
+  Timeout (0x08)"); switched on again, LE auto-connect brought it back
+  and the session was ready again 4 s after the close, without pairing
+  again.
+- Gap: `query` (`hid_le_query()`) finds a device only by scanning for
+  its advertising. A connected device does not advertise, so after
+  `hcsecd` has connected it (it adds a paired device to LE auto-connect
+  at once), `query` reports it as not found over LE and fails on the
+  SDP fallback, "Host is down (64)". To do: use an existing LE link to
+  the address, and log a failed LED write.

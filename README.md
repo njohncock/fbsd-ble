@@ -26,8 +26,8 @@ devices (Secure Simple Pairing).
 
 Experimental. Tested on one machine: FreeBSD 15.1 (amd64) on a laptop
 with an Intel AX201 adapter, with one Bluetooth LE mouse, in daily use
-since December 2026, including suspend and resume. LE keyboards are
-written for (passkey entry) but not yet tested on hardware. See
+since December 2026, including suspend and resume, and one LE keyboard
+(passkey entry), working since 21 December 2026. See
 [ROADMAP.md](ROADMAP.md) for what is done and what is next.
 
 Installing replaces four Bluetooth programs and four kernel modules of
@@ -165,6 +165,7 @@ The details are in the EXAMPLES section of `bthidd(8)`.
 |---|---|
 | Intel AX201 (USB `8087:0026`) | Works, with the `ng_ubt` fix included here. |
 | "KM BT5.0" LE mouse | Works: pairing, encryption, reconnect on click, suspend and resume. |
+| Logitech K580 LE keyboard | Works: passkey pairing (LE legacy), typing, media keys, reconnect after switching it off and on. Caps Lock reaches the system; the keyboard shows no Caps Lock light, and whether it has one is not confirmed. Suspend and resume not yet tried. |
 | UE BOOM 2 speaker (classic, A2DP) | Works as before: reconnects with its stored link key and plays audio through `virtual_oss`. The first classic device tried with fbsd-ble installed. |
 
 **Intel AX201 on stock FreeBSD 15.1:** the firmware loads but the
@@ -174,6 +175,14 @@ rejects it, although `iwmbtfw` treats it correctly. This repository's
 `ng_ubt` includes an 8-line fix (PROVENANCE.md, K46), installed with
 the other modules, so this works after step 5. The bug is in FreeBSD
 itself and is not specific to LE.
+
+**Pairing a keyboard:** type the passkey within 30 seconds, or the
+pairing times out and `query` fails; run it again for a new passkey.
+`bthidcontrol query` finds an LE device only while it advertises. Once
+the device is connected, for example by `hcsecd` right after pairing,
+`query` reports it as not found over LE, then fails on its classic
+fallback ("Host is down"). So keep the output of the `query` run that
+paired the device; a fix is planned (PROVENANCE.md, K48).
 
 Classic HID devices (keyboards and mice that are not LE) have not been
 tried yet; their code paths are unchanged in the kernel but share some
