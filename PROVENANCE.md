@@ -1595,3 +1595,11 @@ changes what the programs do on the wire.
   and exited 2. `service bthidd reload` on the laptop logged "Re-reading"
   and kept the mouse working; `/var/run/hcsecd.pipe` is `srwx------
   root wheel`.
+- Hardware result (2026-12-21, 0ede20d installed): the K580 was unpaired
+  and re-paired through a pairing tool that runs `bthidcontrol query`.
+  hcsecd logged "Pairing with 'Logi K580 Keyboard' (e8:9d:2b:27:c5:02):
+  passkey sent to 1 client(s)" at 19:00:45 and "Paired ... LE legacy
+  pairing" at 19:00:53; the passkey was shown to the user and typed, and
+  bthidd reported HID over GATT ready at 19:00:56 after a reload. No
+  passkey reached `/var/log/messages` (the last ones there are from the
+  earlier builds, before 18:32).
