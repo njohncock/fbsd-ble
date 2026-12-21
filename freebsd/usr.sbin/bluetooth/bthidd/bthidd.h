@@ -96,6 +96,8 @@ int32_t		server_do        (bthid_server_p srv);
 int32_t		client_rescan    (bthid_server_p srv);
 int32_t		client_connect   (bthid_server_p srv, int fd);
 void		client_abandon   (bthid_session_p s);
+void		client_rescan_now(void);
+int32_t		client_rescan_pending(void);
 
 bthid_session_p	session_open     (bthid_server_p srv, hid_device_p const d);
 bthid_session_p	session_by_bdaddr(bthid_server_p srv, bdaddr_p bdaddr);

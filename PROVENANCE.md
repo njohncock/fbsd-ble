@@ -1460,3 +1460,41 @@ and the test laptop.
   shows e832fca, because the build ran before D32 was committed; the
   installed code is 300041d's. The installed `query` refuses the K580
   while `bthidd` uses it, as above.
+
+### D33. `bthidd` re-reads its configuration on SIGHUP (2026-12-21)
+
+- Before: `bthidd` stopped on SIGHUP, as on SIGTERM (S2, `bthidd.c`,
+  `sighandler()`), so a device added to or removed from `bthidd.conf`
+  meant a restart. A restart closes every session, and after it
+  `client_rescan()` opens one device per rescan interval (10 s by
+  default, `-t`): with two devices, the second one waited about 10 s.
+  Seen on the test laptop when the K580 (K48) was paired: the mouse came
+  back 10 s after the restart.
+- Now SIGHUP sets a flag, and the main loop re-reads `bthidd.conf` and
+  the known HIDs file between two `select()` calls, as `hcsecd` re-reads
+  its file on SIGHUP (S2, `hcsecd.c`). The entries in use are set aside
+  first and come back if the file cannot be opened or has an error.
+  Sessions keep only their device's address and look the entry up each
+  time (S2, `session.c`, `hid.c`, `kbd.c`, which assert that it is
+  there), so a session whose entry was removed or changed (compared as
+  `print_hid_device()` writes them) is closed before the old entries are
+  freed; the others carry on. `client_rescan()`'s place in the list
+  pointed into the old entries: it is reset, and every device is then
+  looked at without waiting for the interval, so a new device that is
+  already connected (as after pairing) opens at once. A session closed
+  while connecting goes through `client_abandon()`, which also clears
+  `connect_in_progress`; for an accepted classic session in W4CTRL or
+  W4INTR that may let a second outbound connect start early, which the
+  connect code already copes with.
+- S2, `parser.y`: `read_config_file()` tested `yyparse() < 0`, but
+  yyparse(3) reports an error with 1, so a file with an error counted as
+  read, with the entries before it. That stays so for `read_config_file()`
+  (start-up and `bthidcontrol` behave as before), which now logs the
+  error; the re-read needs the whole file. The scanner is restarted
+  (`yyrestart()`, `yylineno`) for each read, and an entry cut short by an
+  error is freed.
+- Unit tests (`tests/config_test.c`): added and removed entries, a
+  changed entry, a file with an error (the entries before it are not
+  kept), a missing file. All bthidd tests pass (33).
+- README: the unit test command took `$PWD` after `cd`, so the tests were
+  built with the system's kernel headers instead of `freebsd/sys`.

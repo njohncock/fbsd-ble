@@ -213,9 +213,10 @@ relevant lines of `/var/log/messages`.
 the repository:
 
 ```
+$ top=$PWD
 $ for p in hcsecd bthidd; do
     (cd freebsd/usr.sbin/bluetooth/$p/tests &&
-     env CFLAGS="-O2 -pipe -I$PWD/freebsd/sys" \
+     env CFLAGS="-O2 -pipe -I$top/freebsd/sys" \
          make -m /usr/src/share/mk SRCTOP=/usr/src &&
      kyua test)
   done

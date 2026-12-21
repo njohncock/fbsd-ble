@@ -69,6 +69,10 @@ extern char const	*config_file;
 extern char const	*hids_file;
 
 int32_t		read_config_file	(void);
+int32_t		reread_config_file	(void);
+hid_device_p	get_old_hid_device	(bdaddr_p bdaddr);
+void		free_old_config		(void);
+int32_t		same_hid_device		(hid_device_p, hid_device_p);
 void		clean_config		(void);
 hid_device_p	get_hid_device		(bdaddr_p bdaddr);
 hid_device_p	get_next_hid_device	(hid_device_p d);

@@ -73,6 +73,7 @@ static	void	free_hid_device	(hid_device_p hid_device);
 
 extern	FILE			*yyin;
 extern	int			 yylineno;
+	void			 yyrestart(FILE *);
 	char const		*config_file = BTHIDD_CONFFILE;
 	char const		*hids_file   = BTHIDD_HIDSFILE;
 
@@ -80,6 +81,7 @@ static	char			 buffer[1024];
 static	int32_t			 hid_descriptor_size;
 static	hid_device_t		*hid_device = NULL;
 static	LIST_HEAD(, hid_device)	 hid_devices;
+static	LIST_HEAD(, hid_device)	 old_hid_devices; /* set aside */
 
 %}
 
@@ -299,9 +301,13 @@ yyerror(char const *message)
 	SYSLOG(LOGERR, "%s in line %d" EOL, message, yylineno); 
 }
 
-/* Re-read config file */
-int32_t
-read_config_file(void)
+/*
+ * Parse the config file into hid_devices: -1 if it cannot be opened,
+ * else yyparse()'s result, 0 when the whole file parsed.  The scanner
+ * starts afresh each time (yyrestart), so the file can be read again.
+ */
+static int32_t
+parse_config_file(void)
 {
 	int32_t	e;
 
@@ -316,18 +322,123 @@ read_config_file(void)
 		return (-1);
 	}
 
+	yyrestart(yyin);
+	yylineno = 1;
 	clean_config();
-	if (yyparse() < 0) {
+	if ((e = yyparse()) != 0) {
 		SYSLOG(LOGERR, "Could not parse config file '%s'" EOL,
 				config_file);
-		e = -1;
-	} else
-		e = 0;
+		/* An entry the error cut short */
+		if (hid_device != NULL) {
+			free_hid_device(hid_device);
+			hid_device = NULL;
+		}
+	}
 
 	fclose(yyin);
 	yyin = NULL;
 
 	return (e);
+}
+
+/*
+ * Re-read config file.  yyparse() reports an error with a positive value,
+ * which the original test (< 0) missed: a file with an error still counts
+ * as read, with the entries before the error, as it always has.
+ */
+int32_t
+read_config_file(void)
+{
+
+	return (parse_config_file() < 0 ? -1 : 0);
+}
+
+/*
+ * Re-read the config file in a running daemon (SIGHUP).  The entries in
+ * use are set aside first.  If the file cannot be opened or has an error,
+ * they come back and -1 is returned.  Otherwise get_old_hid_device()
+ * finds them until free_old_config(), so that the caller can tell which
+ * devices were removed or changed.
+ */
+int32_t
+reread_config_file(void)
+{
+	hid_device_p	d;
+
+	free_old_config();
+	while ((d = LIST_FIRST(&hid_devices)) != NULL) {
+		LIST_REMOVE(d, next);
+		LIST_INSERT_HEAD(&old_hid_devices, d, next);
+	}
+
+	if (parse_config_file() == 0 && read_hids_file() == 0)
+		return (0);
+
+	/* Back as they were: moving reversed the order, moving back restores */
+	clean_config();
+	while ((d = LIST_FIRST(&old_hid_devices)) != NULL) {
+		LIST_REMOVE(d, next);
+		LIST_INSERT_HEAD(&hid_devices, d, next);
+	}
+
+	return (-1);
+}
+
+/* The entry for bdaddr before reread_config_file(), or NULL */
+hid_device_p
+get_old_hid_device(bdaddr_p bdaddr)
+{
+	hid_device_p	d;
+
+	LIST_FOREACH(d, &old_hid_devices, next)
+		if (memcmp(&d->bdaddr, bdaddr, sizeof(bdaddr_t)) == 0)
+			break;
+
+	return (d);
+}
+
+/* Free the entries reread_config_file() set aside */
+void
+free_old_config(void)
+{
+	hid_device_p	d;
+
+	while ((d = LIST_FIRST(&old_hid_devices)) != NULL) {
+		LIST_REMOVE(d, next);
+		free_hid_device(d);
+	}
+}
+
+/*
+ * Whether two entries say the same, compared as print_hid_device() writes
+ * them.  If that cannot be done they count as different.
+ */
+int32_t
+same_hid_device(hid_device_p a, hid_device_p b)
+{
+	FILE	*f;
+	char	*pa = NULL, *pb = NULL;
+	size_t	 la = 0, lb = 0;
+	int32_t	 same = 0;
+
+	if (a == NULL || b == NULL)
+		return (0);
+
+	if ((f = open_memstream(&pa, &la)) != NULL) {
+		print_hid_device(a, f);
+		fclose(f);
+	}
+	if ((f = open_memstream(&pb, &lb)) != NULL) {
+		print_hid_device(b, f);
+		fclose(f);
+	}
+	if (pa != NULL && pb != NULL && la == lb && memcmp(pa, pb, la) == 0)
+		same = 1;
+
+	free(pa);
+	free(pb);
+
+	return (same);
 }
 
 /* Clean config */

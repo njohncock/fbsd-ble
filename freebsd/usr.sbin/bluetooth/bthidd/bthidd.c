@@ -52,6 +52,7 @@
 static int32_t	write_pid_file	(char const *file);
 static int32_t	remove_pid_file	(char const *file);
 static int32_t	elapsed		(int32_t tval);
+static void	reload_config	(bthid_server_p srv);
 static void	sighandler	(int32_t s);
 static void	usage		(void);
 
@@ -59,7 +60,8 @@ static void	usage		(void);
  * bthidd
  */
 
-static int32_t	done = 0; /* are we done? */
+static volatile sig_atomic_t	done = 0; /* are we done? */
+static volatile sig_atomic_t	reload = 0; /* SIGHUP: re-read the config */
 
 int32_t
 main(int32_t argc, char *argv[])
@@ -165,7 +167,12 @@ main(int32_t argc, char *argv[])
 	srv.uinput = uinput;
 
 	for (done = 0; !done; ) {
-		if (elapsed(tval))
+		if (reload) {
+			reload = 0;
+			reload_config(&srv);
+		}
+
+		if (client_rescan_pending() || elapsed(tval))
 			client_rescan(&srv);
 
 		if (server_do(&srv) < 0)
@@ -242,14 +249,60 @@ elapsed(int32_t tval)
 }
 
 /*
+ * Re-read the configuration file (SIGHUP).  A session whose device was
+ * removed or changed is closed first: the session code looks its device up
+ * and expects to find it.  Other sessions carry on.  Then every device is
+ * looked at again at once, so that new ones open without waiting for the
+ * rescan interval.  If the file cannot be read, nothing changes.
+ */
+
+static void
+reload_config(bthid_server_p srv)
+{
+	bthid_session_p	s, next;
+	hid_device_p	d;
+
+	syslog(LOG_NOTICE, "Re-reading %s", config_file);
+
+	if (reread_config_file() < 0) {
+		syslog(LOG_ERR, "Keeping the previous configuration");
+		return;
+	}
+
+	LIST_FOREACH_SAFE(s, &srv->sessions, next, next) {
+		d = get_hid_device(&s->bdaddr);
+		if (d != NULL &&
+		    same_hid_device(d, get_old_hid_device(&s->bdaddr)))
+			continue;
+
+		syslog(LOG_NOTICE, "Closing the session for %s: its entry " \
+			"was %s", bt_ntoa(&s->bdaddr, NULL),
+			(d == NULL)? "removed" : "changed");
+
+		if (s->state == W4CTRL || s->state == W4INTR)
+			client_abandon(s);
+		else
+			session_close(s);
+	}
+
+	free_old_config();
+	client_rescan_now();
+}
+
+/*
  * Signal handler
  */
 
 static void
 sighandler(int32_t s)
 {
+	if (s == SIGHUP) {
+		reload = 1;
+		return;
+	}
+
 	syslog(LOG_NOTICE, "Got signal %d, total number of signals %d",
-		s, ++ done);
+		s, (int)++ done);
 }
 
 /*

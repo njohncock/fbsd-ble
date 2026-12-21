@@ -24,7 +24,7 @@
 .\"
 .\" $Id: bthidd.8,v 1.1 2006/09/07 21:36:55 max Exp $
 .\"
-.Dd December 19, 2026
+.Dd December 21, 2026
 .Dt BTHIDD 8
 .Os
 .Sh NAME
@@ -44,6 +44,17 @@
 The
 .Nm
 daemon handles remote Bluetooth HID devices.
+.Pp
+On
+.Dv SIGHUP ,
+.Nm
+re-reads its configuration file and the known HIDs file.
+Sessions of devices whose entry was removed or changed are closed; the
+other devices carry on undisturbed.
+Devices added are connected at once, without waiting for the rescan
+interval.
+If the configuration file cannot be read or has an error, the previous
+configuration is kept.
 .Pp
 The options are as follows:
 .Bl -tag -width indent
@@ -208,6 +219,11 @@ Start
 .Bd -literal -offset indent
 # sysrc bthidd_enable=YES
 # service bthidd start
+.Ed
+.Pp
+or, if it is running already, make it re-read its configuration:
+.Bd -literal -offset indent
+# pkill -HUP -F /var/run/bthidd.pid
 .Ed
 .El
 .Pp

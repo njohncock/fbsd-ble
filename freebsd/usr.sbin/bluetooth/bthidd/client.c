@@ -58,11 +58,40 @@ static int32_t	client_socket(bdaddr_p bdaddr, uint16_t psm);
  */
 
 static int32_t	connect_in_progress = 0;
+/* The device last looked at, and how many to look at now (a reload) */
+static hid_device_p	rescan_next = NULL;
+static int32_t	rescan_left = 0;
+
+/*
+ * After the configuration was re-read: its entries are new, so start the
+ * list again, and look at every device at once rather than one per rescan
+ * interval, so that a device added (already connected, as after pairing)
+ * opens without waiting.
+ */
+void
+client_rescan_now(void)
+{
+	hid_device_p	d;
+
+	rescan_next = NULL;
+	rescan_left = 0;
+	for (d = get_next_hid_device(NULL); d != NULL;
+	    d = get_next_hid_device(d))
+		rescan_left ++;
+}
+
+/* Whether client_rescan_now() left devices to look at */
+int32_t
+client_rescan_pending(void)
+{
+
+	return (rescan_left > 0);
+}
 
 int32_t
 client_rescan(bthid_server_p srv)
 {
-	static hid_device_p	d;
+	hid_device_p		d;
 	bthid_session_p		s;
 
 	assert(srv != NULL);
@@ -70,7 +99,9 @@ client_rescan(bthid_server_p srv)
 	if (connect_in_progress)
 		return (0); /* another connect is still pending */ 
 
-	d = get_next_hid_device(d);
+	d = rescan_next = get_next_hid_device(rescan_next);
+	if (rescan_left > 0)
+		rescan_left --;
 	if (d == NULL)
 		return (0); /* XXX should not happen? empty config? */
 
