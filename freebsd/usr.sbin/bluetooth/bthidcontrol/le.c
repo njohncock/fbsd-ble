@@ -455,9 +455,10 @@ link_cb(int sock __unused, struct bt_devinfo const *di, void *arg)
 
 /*
  * Whether bthidd has the device: it is in the configuration file and
- * bthidd is running.  The kernel tells ATT sockets apart only by link
- * (ng_btsocket_l2cap_pcb_by_cid()), so a second one on that link would
- * take answers meant for bthidd's.
+ * bthidd is running.  The kernel allows one ATT socket per device, so
+ * our connect would fail with EADDRINUSE while bthidd holds one (an
+ * older kernel accepts it, and our socket then takes answers meant for
+ * bthidd's).  Asking first gives a clearer message.
  */
 static int
 bthidd_has(const bdaddr_t *addr)

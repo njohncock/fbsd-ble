@@ -212,6 +212,8 @@ static void ng_btsocket_l2cap_process_timeout (void *);
 static ng_btsocket_l2cap_pcb_p     ng_btsocket_l2cap_pcb_by_addr(bdaddr_p, int);
 static ng_btsocket_l2cap_pcb_p     ng_btsocket_l2cap_pcb_by_token(u_int32_t);
 static ng_btsocket_l2cap_pcb_p     ng_btsocket_l2cap_pcb_by_cid (bdaddr_p, int,int);
+static int                         ng_btsocket_l2cap_fixed_in_use
+					(ng_btsocket_l2cap_pcb_p, bdaddr_p, int);
 static int                         ng_btsocket_l2cap_result2errno(int);
 
 static int ng_btsock_l2cap_addrtype_to_linktype(int addrtype);
@@ -2195,6 +2197,22 @@ ng_btsocket_l2cap_connect(struct socket *so, struct sockaddr *nam,
 
 	mtx_lock(&ng_btsocket_l2cap_rt_mtx);
 	mtx_lock(&ng_btsocket_l2cap_sockets_mtx);
+
+	/*
+	 * One socket per fixed channel (ATT or SMP) and device: incoming
+	 * data and disconnect indications on a fixed channel find their
+	 * socket by connection handle alone (ng_btsocket_l2cap_pcb_by_cid),
+	 * so a second socket would silently take the first one's traffic.
+	 */
+	if ((idtype == NG_L2CAP_L2CA_IDTYPE_ATT ||
+	     idtype == NG_L2CAP_L2CA_IDTYPE_SMP) &&
+	    ng_btsocket_l2cap_fixed_in_use(pcb, &sa->l2cap_bdaddr, idtype)) {
+		mtx_unlock(&ng_btsocket_l2cap_sockets_mtx);
+		mtx_unlock(&ng_btsocket_l2cap_rt_mtx);
+
+		return (EADDRINUSE);
+	}
+
 	mtx_lock(&pcb->pcb_mtx);
 
 	/* Send destination address and PSM */
@@ -2766,6 +2784,40 @@ ng_btsocket_l2cap_pcb_by_cid(bdaddr_p src, int cid, int idtype)
 	}
 	return (p);
 } /* ng_btsocket_l2cap_pcb_by_cid */
+
+/*
+ * Whether a socket other than pcb is connecting or connected to the
+ * fixed channel idtype (ATT or SMP) of the device dst. A socket that is
+ * closed, or disconnecting, does not count. Caller must hold
+ * ng_btsocket_l2cap_sockets_mtx, and not pcb->pcb_mtx.
+ */
+
+static int
+ng_btsocket_l2cap_fixed_in_use(ng_btsocket_l2cap_pcb_p pcb, bdaddr_p dst,
+		int idtype)
+{
+	ng_btsocket_l2cap_pcb_p	p = NULL;
+	int			in_use = 0;
+
+	mtx_assert(&ng_btsocket_l2cap_sockets_mtx, MA_OWNED);
+
+	LIST_FOREACH(p, &ng_btsocket_l2cap_sockets, next) {
+		if (p == pcb)
+			continue;
+
+		mtx_lock(&p->pcb_mtx);
+		in_use = (p->idtype == idtype &&
+		    p->state != NG_BTSOCKET_L2CAP_CLOSED &&
+		    p->state != NG_BTSOCKET_L2CAP_DISCONNECTING &&
+		    bcmp(&p->dst, dst, sizeof(p->dst)) == 0);
+		mtx_unlock(&p->pcb_mtx);
+
+		if (in_use)
+			break;
+	}
+
+	return (in_use);
+} /* ng_btsocket_l2cap_fixed_in_use */
 
 /*
  * Set timeout on socket

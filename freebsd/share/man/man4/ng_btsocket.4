@@ -24,7 +24,7 @@
 .\"
 .\" $Id: ng_btsocket.4,v 1.7 2003/05/21 19:37:35 max Exp $
 .\"
-.Dd December 19, 2026
+.Dd December 21, 2026
 .Dt NG_BTSOCKET 4
 .Os
 .Sh NAME
@@ -244,6 +244,18 @@ fixed by the peer entity's location.
 The address assigned to the socket is
 the address associated with the Bluetooth device through which packets are
 being transmitted and received, and PSM (Protocol/Service Multiplexor).
+.Pp
+On a Bluetooth Low Energy link, an active socket may instead connect to a
+fixed channel, ATT
+.Pq Dv NG_L2CAP_ATT_CID
+or SMP
+.Pq Dv NG_L2CAP_SMP_CID ,
+given as the channel ID with the PSM left at zero.
+Only one socket at a time may be connecting or connected to a given
+fixed channel of a given device; while there is one,
+.Xr connect 2
+on another fails with
+.Er EADDRINUSE .
 .Pp
 L2CAP sockets support number of options defined at
 .Dv SOL_L2CAP

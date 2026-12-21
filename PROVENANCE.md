@@ -1603,3 +1603,63 @@ changes what the programs do on the wire.
   bthidd reported HID over GATT ready at 19:00:56 after a reload. No
   passkey reached `/var/log/messages` (the last ones there are from the
   earlier builds, before 18:32).
+
+### K49. A second socket on a fixed channel takes the first one's traffic (2026-12-21)
+
+Source: S2 (`ng_l2cap_ulpi.c`, `ng_l2cap_misc.c`,
+`ng_btsocket_l2cap.c`), read, not tried on hardware.
+
+- **Connect.** `ng_l2cap_l2ca_con_req` does not look for an existing
+  ATT or SMP channel on the link: `ng_l2cap_new_chan` makes another
+  channel with the same CID and puts it at the head of the node's
+  channel list. Both sockets end up connected.
+- **Incoming data.** `ng_l2cap_l2ca_receive` takes the first channel
+  with that CID and connection handle (`ng_l2cap_chan_by_conhandle`),
+  that is the newest, and passes the packet up with the handle as its
+  channel ID. `ng_btsocket_l2cap_pcb_by_cid` then takes the first
+  socket with that adapter, handle and type; sockets are also added at
+  the head of their list (`ng_btsocket_l2cap_attach`), so the most
+  recently created socket gets every packet and the other gets none.
+  If that socket is not yet open (for example waiting for encryption),
+  the packet is dropped; there is no fallback to the other.
+- **Link loss.** Each channel's L2CA_DisconnectInd is matched the same
+  way, so both reach the same socket, and the other is never told the
+  link has gone.
+- **Close.** The ATT and SMP disconnect path frees the first matching
+  channel, not necessarily the closing socket's; the two are alike, so
+  this does no harm.
+- D32's check in `bthidcontrol query` already avoided the case between
+  `bthidd` and `bthidcontrol`; nothing kept any other program out.
+- ATT allows one outstanding request per bearer (Core v7.0, Vol 3,
+  Part F, §3.3.2, as cited in `gatt.h`), so two clients on one bearer
+  would collide in the protocol even if the kernel delivered to both:
+  one owner per fixed channel is the rule to enforce, not a fan-out.
+
+### D37. One socket per fixed channel and device (2026-12-21)
+
+- `ng_btsocket_l2cap_connect` refuses, with `EADDRINUSE`, a connect to
+  the ATT or SMP channel of a device while another socket is connecting
+  or connected to the same channel of that device (any state but
+  closed or disconnecting). New helper
+  `ng_btsocket_l2cap_fixed_in_use`, called with the sockets list locked
+  and before the socket's own lock, taking each other socket's lock in
+  the receive path's order (sockets list, then socket).
+- In the socket layer, not in `ng_l2cap`: `connect` returns its error
+  at once, whereas an error from `ng_l2cap_l2ca_con_req` reaches the
+  socket only if netgraph delivers the message without queueing it;
+  queued, the socket would wait for its timeout. The socket layer is
+  the only user of the node's `l2c` hook.
+- Matched by device address, not connection handle, so two sockets
+  connecting before the link exists are caught too. A socket
+  disconnecting or closed does not count; closing a socket takes it off
+  the list at once (`ng_btsocket_l2cap_detach`), so a program that
+  closes and reconnects, as `bthidd` and `hcsecd` do, is not refused.
+- `EADDRINUSE`: connect(2) lists it for an address already in use.
+- ng_btsocket.4 documents fixed-channel connects and the rule;
+  `bthidcontrol`'s comment on its D32 check updated (the check stays,
+  for its clearer message).
+- Not yet built or tested. To test: with `bthidd` holding the mouse,
+  `tools/attprobe` to the mouse should fail at once with "Address
+  already in use" and the pointer keep working; with `bthidd` stopped,
+  attprobe should work as before; and the usual mouse and keyboard
+  reconnect and suspend checks should show no change.
