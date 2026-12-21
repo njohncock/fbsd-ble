@@ -462,13 +462,17 @@ link_cb(int sock __unused, struct bt_devinfo const *di, void *arg)
 static int
 bthidd_has(const bdaddr_t *addr)
 {
-	int	configured = 0;
+	int	configured = 0, error;
 
 	if (read_config_file() == 0) {
 		configured = get_hid_device((bdaddr_p)addr) != NULL;
 		clean_config();
 	}
-	return (configured && pidfile_signal(BTHIDD_PIDFILE, 0, NULL) == 0);
+	if (!configured)
+		return (0);
+	/* EPERM: it runs, as root, and we are not */
+	error = pidfile_signal(BTHIDD_PIDFILE, 0, NULL);
+	return (error == 0 || error == EPERM);
 }
 
 /* hcsecd(8)'s passkey socket, or -1: it needs root */

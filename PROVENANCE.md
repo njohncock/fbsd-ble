@@ -1586,3 +1586,12 @@ changes what the programs do on the wire.
   `00:11:22:33:44:55` and "LE Mouse". The copyright lines are unchanged
   (the owner's decision).
 - Tests: hcsecd 40/40, bthidd 34/34. Not yet tested on hardware.
+- Fix (2026-12-21, found on the test laptop): as a user, not root,
+  `pidfile_signal()` returns `EPERM` from `kill()` for a running root
+  bthidd, so the "in use by bthidd" check missed it and `query` went
+  ahead. `bthidd_has()` now counts `EPERM` as running, as the D32 code
+  did. With the new bthidd running, `query` of the K580 then printed
+  "e8:9d:2b:27:c5:01 is in use by bthidd (/etc/bluetooth/bthidd.conf)"
+  and exited 2. `service bthidd reload` on the laptop logged "Re-reading"
+  and kept the mouse working; `/var/run/hcsecd.pipe` is `srwx------
+  root wheel`.
