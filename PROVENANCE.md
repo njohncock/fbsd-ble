@@ -1507,3 +1507,17 @@ and the test laptop.
   second and was ready one second later, and the mouse's session stayed
   open throughout, all in the one `bthidd` process. The K580 took a new
   random address (e8:9d:2b:27:c5:01) on pairing again.
+
+### D34. `rc.d/bthidd` and `rc.d/hcsecd` imported from S2 (2026-12-21)
+
+- Imported unchanged from S2's commit `0f194ebbc039` (`git show` of
+  `libexec/rc/rc.d/bthidd` and `libexec/rc/rc.d/hcsecd`, from a fresh
+  shallow, blob-less clone of `https://git.freebsd.org/src.git` at that
+  commit), so that D35 can give them a `reload` command. Like the other
+  rc scripts in the tree, they carry no licence text of their own; they
+  are part of FreeBSD under its BSD licence.
+- S2's `rc.d/hcsecd` is the same as `stable/15`'s. S2's `rc.d/bthidd`
+  calls `load_kld kbdmux` (and `vkbd`, `ng_btsocket`) without `-m`;
+  `stable/15`'s passes `-m`. `load_kld()` in `stable/15`'s `rc.subr`
+  uses the file name as the module name when `-m` is missing (S2h), so
+  S2's script behaves the same on 15.1.
