@@ -26,8 +26,8 @@
  */
 
 /*
- * The "query" command for Bluetooth Low Energy HID devices (design D6,
- * D22): find the device advertising, connect to its ATT channel with an
+ * The "query" command for Bluetooth Low Energy HID devices: find the
+ * device advertising, connect to its ATT channel with an
  * encrypted link (hcsecd pairs it if needed), run bthidd's HOGP setup
  * with the Report Map read, and fill in a bthidd.conf entry.
  */
@@ -38,6 +38,7 @@
 #include <sys/queue.h>
 #include <sys/select.h>
 #include <sys/socket.h>
+#include <sys/un.h>
 #define L2CAP_SOCKET_CHECKED
 #include <bluetooth.h>
 #include <errno.h>
@@ -63,6 +64,8 @@
 #define	CONNECT_SECONDS		30	/* to connect, pair and encrypt */
 #define	SETUP_SECONDS		60	/* for the GATT procedures */
 #define	MAX_LISTED		32
+
+#define	HCSECD_PASSKEY_SOCKET	"/var/run/hcsecd.pipe"
 
 /* AD types and values, Assigned Numbers 2.3, 2.6.3, 3.4.2 */
 #define	AD_UUID16_INCOMPLETE	0x02
@@ -405,7 +408,7 @@ cancel_cb(int sock __unused, struct bt_devinfo const *di,
 
 /*
  * An open LE link to the device, on any adapter.  A connected device does
- * not advertise, so a scan would not find it (PROVENANCE.md, K48).  The
+ * not advertise, so a scan would not find it.  The
  * link type gives the address type (NG_HCI_LINK_LE_PUBLIC or _RANDOM).
  */
 struct le_link {
@@ -468,14 +471,59 @@ bthidd_has(const bdaddr_t *addr)
 	return (configured && pidfile_signal(BTHIDD_PIDFILE, 0, NULL) == 0);
 }
 
-/* The ATT channel, encrypted (SO_L2CAP_ENCRYPTED, PROVENANCE.md K14) */
+/* hcsecd(8)'s passkey socket, or -1: it needs root */
+static int
+passkey_open(void)
+{
+	struct sockaddr_un	sun;
+	int			s;
+
+	memset(&sun, 0, sizeof(sun));
+	sun.sun_family = AF_LOCAL;
+	sun.sun_len = sizeof(sun);
+	strlcpy(sun.sun_path, HCSECD_PASSKEY_SOCKET, sizeof(sun.sun_path));
+
+	if ((s = socket(PF_LOCAL, SOCK_STREAM | SOCK_CLOEXEC, 0)) < 0)
+		return (-1);
+	if (connect(s, (struct sockaddr *)&sun, sizeof(sun)) < 0) {
+		close(s);
+		return (-1);
+	}
+	return (s);
+}
+
+/* Show the passkeys hcsecd sends for addr; -1 once hcsecd has gone */
+static int
+passkey_show(int s, const bdaddr_t *addr)
+{
+	char		 buf[256], a[32], *p, *line;
+	unsigned int	 passkey;
+	ssize_t		 n;
+
+	if ((n = read(s, buf, sizeof(buf) - 1)) <= 0)
+		return (-1);
+	buf[n] = '\0';
+	for (p = buf; (line = strsep(&p, "\n")) != NULL; )
+		if (sscanf(line, "passkey %31s %u", a, &passkey) == 2 &&
+		    strcmp(a, bt_ntoa(addr, NULL)) == 0)
+			fprintf(stderr, "Type %06u and Enter on %s\n",
+			    passkey, a);
+	return (0);
+}
+
+/*
+ * The ATT channel, encrypted: with SO_L2CAP_ENCRYPTED the kernel completes
+ * the connect only once hcsecd has encrypted the link, pairing first if
+ * the device has no keys.
+ */
 static int
 connect_att(const bdaddr_t *addr, uint8_t addr_type)
 {
 	struct sockaddr_l2cap	sa;
-	struct pollfd		pfd;
+	struct pollfd		pfd[2];
 	socklen_t		len;
-	int			s, error, on = 1;
+	time_t			end;
+	int			s, error, nfds, on = 1;
 
 	if ((s = socket(PF_BLUETOOTH, SOCK_SEQPACKET,
 	    BLUETOOTH_PROTO_L2CAP)) < 0)
@@ -504,15 +552,33 @@ connect_att(const bdaddr_t *addr, uint8_t addr_type)
 	    errno != EINPROGRESS)
 		goto fail;
 
-	pfd.fd = s;
-	pfd.events = POLLOUT;
-	if (poll(&pfd, 1, CONNECT_SECONDS * 1000) <= 0) {
-		/* A connect still pending in the controller (K8) */
-		close(s);
-		bt_devenum(cancel_cb, NULL);
-		errno = ETIMEDOUT;
-		return (-1);
+	/* The connect ends once paired: meanwhile, show the passkey */
+	pfd[0].fd = s;
+	pfd[0].events = POLLOUT;
+	pfd[1].fd = passkey_open();
+	pfd[1].events = POLLIN;
+	nfds = pfd[1].fd >= 0 ? 2 : 1;
+	end = now() + CONNECT_SECONDS;
+	for (;;) {
+		pfd[0].revents = pfd[1].revents = 0;
+		if (now() >= end ||
+		    poll(pfd, nfds, (end - now()) * 1000) <= 0) {
+			/* A connect may still be pending in the controller */
+			if (pfd[1].fd >= 0)
+				close(pfd[1].fd);
+			close(s);
+			bt_devenum(cancel_cb, NULL);
+			errno = ETIMEDOUT;
+			return (-1);
+		}
+		if (pfd[0].revents != 0)
+			break;
+		if (nfds == 2 && pfd[1].revents != 0 &&
+		    passkey_show(pfd[1].fd, addr) < 0)
+			nfds = 1;
 	}
+	if (pfd[1].fd >= 0)
+		close(pfd[1].fd);
 	len = sizeof(error);
 	if (getsockopt(s, SOL_SOCKET, SO_ERROR, &error, &len) < 0)
 		goto fail;

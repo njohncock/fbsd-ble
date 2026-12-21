@@ -26,7 +26,7 @@
  */
 
 /*
- * The LE key file (design D9) and the waiting interval after failed
+ * The LE key file and the waiting interval after failed
  * pairings (Bluetooth Core v7.0, Vol 3, Part H, Section 2.3.6).
  *
  * One line per bonded device, written by hcsecd whenever a key is added:

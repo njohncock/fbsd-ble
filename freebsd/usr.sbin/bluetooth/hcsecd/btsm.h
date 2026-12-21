@@ -35,7 +35,7 @@
  *
  * The host is always the initiator, declares the IO capability
  * DisplayOnly, requests bonding, MITM protection and Secure Connections,
- * and asks the Peripheral for its LTK and identity (design D8).  It
+ * and asks the Peripheral for its LTK and identity.  It
  * distributes no keys of its own.  Byte order as in btsm_crypto.h.
  */
 
@@ -100,7 +100,7 @@
 /*
  * The shortest encryption key accepted (Section 2.3.4).  The key size is
  * not covered by Secure Connections' DHKey check, so anything shorter
- * than 16 octets could be a downgrade (PROVENANCE.md, D14).
+ * than 16 octets could be a downgrade.
  */
 #define	BTSM_MIN_KEY_SIZE		16
 

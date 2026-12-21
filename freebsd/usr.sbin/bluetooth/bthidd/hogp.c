@@ -26,8 +26,8 @@
  */
 
 /*
- * The HOGP Report Host of hogp.h.  "HOGP" is HID over GATT Profile v1.2,
- * "HIDS" HID Service v1.1 (PROVENANCE.md, S5, S5a).
+ * The HOGP Report Host of hogp.h.  "HOGP" is the Bluetooth SIG's HID over
+ * GATT Profile v1.2, "HIDS" its HID Service v1.1.
  *
  * Setup runs in phases.  Each phase starts its GATT procedures at once
  * (gatt.c queues them) and counts them; when the last one completes the

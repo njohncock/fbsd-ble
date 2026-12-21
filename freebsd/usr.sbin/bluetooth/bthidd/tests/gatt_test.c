@@ -28,7 +28,7 @@
 /*
  * Tests for gatt.c.  A simulated device, written here from the server's
  * side of Core v7.0, Vol 3, Part F (ATT), answers the client; its
- * database is shaped like the test mouse's (PROVENANCE.md, K11): GAP,
+ * database is shaped like a typical LE mouse's: GAP,
  * GATT, a 128-bit vendor service, HID with a long Report Map, a Report
  * with Client Characteristic Configuration and Report Reference
  * descriptors, and Battery.  Our own GAP Service is tested by sending it
@@ -65,7 +65,7 @@ mouse_db(void)
 	sim_reset();
 
 	svc = service("\x00\x18", 2);
-	characteristic(GATT_PROP_READ, 0x2a00, NULL, "KM BT5.0", 8);
+	characteristic(GATT_PROP_READ, 0x2a00, NULL, "LE Mouse", 8);
 	characteristic(GATT_PROP_READ, 0x2a01, NULL, "\xc2\x03", 2);
 	end_service(svc);
 

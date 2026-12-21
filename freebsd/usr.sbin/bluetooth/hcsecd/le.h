@@ -27,7 +27,7 @@
 
 /*
  * LE security in hcsecd: LE connections, pairing with btsm.c, starting
- * encryption with stored keys, and the LE key file (design D5, D8, D9).
+ * encryption with stored keys, and the LE key file.
  */
 
 #ifndef _LE_H_
@@ -66,7 +66,7 @@ void		 le_backoff_clear(const bdaddr_t *bdaddr, uint8_t addr_type);
 void		 le_key_foreach(void (*cb)(const struct le_key *, void *),
 		    void *arg);
 
-/* LE auto-connect: the Filter Accept List (le_accept.c, design D11) */
+/* LE auto-connect: the Filter Accept List (le_accept.c) */
 #define	LE_ACCEPT_EVERY		30	/* seconds between checks */
 void		 le_accept_sync(void);
 void		 le_accept_off(void);

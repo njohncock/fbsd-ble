@@ -80,8 +80,8 @@ device {
 
 # A Bluetooth Low Energy mouse, as "bthidcontrol query" writes it
 device {
-	bdaddr			13:08:ac:00:02:4c;
-	name			"KM BT5.0";
+	bdaddr			00:11:22:33:44:55;
+	name			"LE Mouse";
 	vendor_id		0x1235;
 	product_id		0xaa22;
 	version			0x0001;

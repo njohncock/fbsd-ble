@@ -26,7 +26,7 @@
  */
 
 /*
- * LE auto-connect (design D11): the controller's Filter Accept List holds
+ * LE auto-connect: the controller's Filter Accept List holds
  * the bonded LE devices that hcsecd.conf lists, and the HCI node keeps a
  * background LE Create Connection on that list
  * (NGM_HCI_NODE_SET_LE_AUTOCONNECT), so a device reconnects whenever it
@@ -103,7 +103,7 @@ add_key(const struct le_key *k, void *arg)
 		return;
 	bdaddr_copy(&bdaddr, &k->bdaddr);
 	if (get_key(&bdaddr, 1) == NULL)
-		return;			/* no longer in hcsecd.conf (D8) */
+		return;			/* no longer in hcsecd.conf */
 	memset(&set->e[set->n], 0, sizeof(set->e[set->n]));
 	set->e[set->n].type = k->addr_type;
 	bdaddr_copy(&set->e[set->n].bdaddr, &k->bdaddr);

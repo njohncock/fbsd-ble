@@ -554,7 +554,7 @@ check_failed(int how, uint8_t reason)
 		ATF_CHECK_EQ(0, S.sent_failed);
 }
 
-/* Our Pairing Request (Section 3.5.1, design D8). */
+/* Our Pairing Request (Section 3.5.1). */
 ATF_TC_WITHOUT_HEAD(pairing_request);
 ATF_TC_BODY(pairing_request, tc)
 {
@@ -739,7 +739,7 @@ ATF_TC_BODY(sc_debug_key_refused, tc)
 	teardown(c);
 }
 
-/* Section 2.3.4 and D14: shorter keys are refused. */
+/* Section 2.3.4: shorter keys are refused. */
 ATF_TC_WITHOUT_HEAD(short_key_refused);
 ATF_TC_BODY(short_key_refused, tc)
 {

@@ -359,7 +359,7 @@ sc_start(struct btsm_conn *c)
  * Authentication stage 1 (Sections 2.3.5.6.2 and 2.3.5.6.3).  Just Works:
  * the responder commits first, so we only pick Na and wait.  Passkey
  * Entry: in round i we commit to bit i of the passkey, least significant
- * first (PROVENANCE.md, K25), and send Cai.
+ * first, and send Cai.
  */
 static void
 sc_stage1_round(struct btsm_conn *c)

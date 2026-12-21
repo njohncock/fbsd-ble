@@ -26,7 +26,7 @@
  */
 
 /*
- * Tests for le_keys.c: the LE key file (design D9) and the waiting
+ * Tests for le_keys.c: the LE key file and the waiting
  * interval after failed pairings (Core v7.0, Vol 3, Part H, 2.3.6).
  */
 
@@ -34,9 +34,11 @@
 #include <sys/stat.h>
 #define L2CAP_SOCKET_CHECKED
 #include <bluetooth.h>
+#include <stdarg.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <syslog.h>
 
 #include <atf-c.h>
 
@@ -48,6 +50,18 @@ static bdaddr_t		configured[4];
 static int		nconfigured;
 static link_key_t	entry;
 char			*config_file = NULL;
+
+/* What le_keys.c logs goes to the test's output, not the system log */
+void
+syslog(int priority __unused, const char *fmt, ...)
+{
+	va_list	ap;
+
+	va_start(ap, fmt);
+	vfprintf(stderr, fmt, ap);
+	va_end(ap);
+	fputc('\n', stderr);
+}
 
 link_key_p
 get_key(bdaddr_p bdaddr, int exact_match)

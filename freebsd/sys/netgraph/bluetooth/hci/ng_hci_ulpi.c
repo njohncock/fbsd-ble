@@ -1459,9 +1459,9 @@ ng_hci_process_con_timeout(node_p node, hook_p hook, void *arg1, int con_handle)
 
 	case NG_HCI_CON_W4_CONN_COMPLETE:
 		/*
-		 * K8: an LE Create Connection the controller is still
-		 * working on stays pending there until cancelled (Vol 4
-		 * Part E, 7.8.13), refusing every other one meanwhile. Its
+		 * An LE Create Connection the controller is still working
+		 * on stays pending there until cancelled (Vol 4 Part E,
+		 * 7.8.13), refusing every other one meanwhile. Its
 		 * LE Connection Complete event (0x02, Unknown Connection
 		 * Identifier) then ends the initiation.
 		 */
@@ -1488,7 +1488,7 @@ ng_hci_process_con_timeout(node_p node, hook_p hook, void *arg1, int con_handle)
 } /* ng_hci_process_con_timeout */
 
 /*
- * LE connection initiation (D11 in fbsd-ble's design).
+ * LE connection initiation.
  *
  * The controller takes one LE Create Connection at a time (Vol 4 Part E,
  * 7.8.12: Command Disallowed while one is pending). unit->le_initiating says

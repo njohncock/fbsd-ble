@@ -234,7 +234,7 @@ normally_connectable: T_NORMALLY_CONNECTABLE T_TRUE
 			}
 		;
 
-/* Design D6: an LE device is reached over ATT, not the HID PSMs */
+/* An LE device is reached over ATT, not the HID PSMs */
 transport:	T_TRANSPORT T_BREDR
 			{
 			hid_device->le = 0;

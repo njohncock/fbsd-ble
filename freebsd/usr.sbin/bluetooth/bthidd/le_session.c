@@ -26,7 +26,7 @@
  */
 
 /*
- * LE sessions (design D6, D21): a HID device reached over the ATT fixed
+ * LE sessions: a HID device reached over the ATT fixed
  * channel, with the HOGP Report Host of hogp.c on the GATT client of
  * gatt.c.  The ATT socket stands in for the classic interrupt channel
  * (s->intr; s->ctrl stays -1), and Input Reports reach hid_interrupt()
@@ -79,8 +79,8 @@ static const struct hogp_ops	hogp_ops = { le_ready, le_report };
 
 /*
  * Open the ATT channel.  The connect completes only once hcsecd has
- * encrypted the link (SO_L2CAP_ENCRYPTED, PROVENANCE.md K14, K29): HOGP
- * requires an encrypted link for the HID Service (D7).
+ * encrypted the link (SO_L2CAP_ENCRYPTED): HOGP requires an encrypted
+ * link for the HID Service (HOGP v1.2, Section 8.1).
  */
 int32_t
 le_connect(bthid_session_p s, hid_device_p const d)
@@ -135,7 +135,7 @@ cancel_one(int sock, struct bt_devinfo const *di, void *arg __unused)
 
 	/*
 	 * A node that answers for LE auto-connect cancels a stuck LE Create
-	 * Connection itself (K8): a cancel from here could end its
+	 * Connection itself: a cancel from here could end its
 	 * background connection, or another program's.
 	 */
 	memset(&a, 0, sizeof(a));
@@ -158,10 +158,10 @@ cancel_one(int sock, struct bt_devinfo const *di, void *arg __unused)
 
 /*
  * A failed LE connect may leave HCI_LE_Create_Connection pending in the
- * controller, which then refuses every other LE connection (PROVENANCE.md
- * K8).  A kernel without fbsd-ble's ng_hci does not cancel it itself, so
- * do it here, on each adapter whose node is such a kernel's: where none
- * is pending the controller answers Command Disallowed.
+ * controller, which then refuses every other LE connection (Vol 4, Part E,
+ * 7.8.12).  An ng_hci without LE auto-connect does not cancel it itself,
+ * so do it here, on each adapter whose node is such a one: where none is
+ * pending the controller answers Command Disallowed.
  */
 void
 le_cancel_connect(void)
@@ -171,7 +171,7 @@ le_cancel_connect(void)
 }
 
 /*
- * LE auto-connect (design D11): with a kernel that keeps a background
+ * LE auto-connect: with a kernel that keeps a background
  * connection on the Filter Accept List (which hcsecd fills with the bonded
  * devices), bthidd leaves no connect pending; it opens a device's session
  * once the device is connected.

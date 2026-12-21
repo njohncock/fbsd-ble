@@ -105,11 +105,11 @@ client_rescan(bthid_server_p srv)
 
 	/*
 	 * An LE device cannot connect to us: as Central we always initiate.
-	 * With LE auto-connect (D11) the controller does, whenever a bonded
+	 * With LE auto-connect the controller does, whenever a bonded
 	 * device advertises, and le_events_read() opens the session once it
 	 * is connected; it is opened here only if that was missed. Without
 	 * it, a connect left pending reaches the device when it next
-	 * advertises (D21).
+	 * advertises.
 	 */
 	if (d->le && le_autoconnect() && !le_device_connected(&d->bdaddr))
 		return (0);

@@ -122,13 +122,18 @@ otherwise pairs with it using LE Secure Connections, or LE legacy pairing
 if the device does not support it.
 A device that can enter a passkey is paired with Passkey Entry:
 .Nm
-logs the passkey with
-.Xr syslog 3
-at
-.Dv LOG_NOTICE
-level, as
-.Dq Type passkey 123456 and Enter on 'name' (address) ,
+sends the passkey to every client of the local socket
+.Pa /var/run/hcsecd.pipe ,
+as a line
+.Dq passkey Ar address Ar passkey ,
 and the user types it on the device.
+A client that connects while a pairing waits for its passkey is sent
+that passkey at once.
+The socket is accessible to root only, and the passkey is not logged.
+.Xr bthidcontrol 8
+shows the passkey while its
+.Cm Query
+command pairs a device.
 Other devices are paired with Just Works, which gives no protection
 against an attacker who is present during pairing.
 Encryption keys shorter than 16 octets are refused.
@@ -200,11 +205,13 @@ Display usage message and exit.
 .It Pa /var/db/hcsecd.keys
 .It Pa /var/db/hcsecd.le.keys
 .It Pa /var/run/hcsecd.pid
+.It Pa /var/run/hcsecd.pipe
 .El
 .Sh SEE ALSO
 .Xr ng_btsocket 4 ,
 .Xr ng_hci 4 ,
 .Xr hcsecd.conf 5 ,
+.Xr bthidcontrol 8 ,
 .Xr hccontrol 8
 .Sh AUTHORS
 .An Maksim Yevmenkin Aq Mt m_evmenkin@yahoo.com

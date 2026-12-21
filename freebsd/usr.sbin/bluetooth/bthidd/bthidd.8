@@ -208,11 +208,9 @@ With the device still in pairing mode, pair it and write its entry for
 # bthidcontrol -a 00:11:22:33:44:55 query >> /etc/bluetooth/bthidd.conf
 .Ed
 .Pp
-A keyboard may ask for a passkey: it is logged by
-.Xr hcsecd 8
-to
-.Pa /var/log/messages ;
-type it on the keyboard, usually followed by Enter.
+A keyboard may ask for a passkey:
+.Xr bthidcontrol 8
+prints it; type it on the keyboard, usually followed by Enter.
 .It
 Start
 .Nm :

@@ -26,7 +26,7 @@
  */
 
 /*
- * A small GATT client for bthidd (design D10), with the GATT server every
+ * A small GATT client for bthidd, with the GATT server every
  * LE Central must have: a read-only GAP Service with Device Name and
  * Appearance (Core v7.0, Vol 3, Part C, Section 12).
  *

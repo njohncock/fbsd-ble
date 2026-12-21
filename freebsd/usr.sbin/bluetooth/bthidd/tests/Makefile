@@ -9,6 +9,8 @@ ATF_TESTS_C+=	config_test
 SRCS.config_test=	config_test.c lexer.l parser.y
 LIBADD.config_test=	bluetooth usbhid
 CFLAGS+=	-I${.CURDIR:H}
+# parser.y logs to stderr, as in bthidcontrol, not to the system log
+CFLAGS+=	-DBTHIDCONTROL=1
 WARNS?=		6
 # yacc's own variables, as in ../Makefile
 NO_WMISSING_VARIABLE_DECLARATIONS=

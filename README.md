@@ -152,8 +152,8 @@ As root, with the device in pairing mode:
    then `sysrc hcsecd_enable=YES` and `service hcsecd restart`.
 3. Still in pairing mode, pair it and record it:
    `bthidcontrol -a 13:08:ac:00:02:4c query >> /etc/bluetooth/bthidd.conf`.
-   A keyboard may ask for a passkey: `hcsecd` logs it to
-   `/var/log/messages`; type it on the keyboard, then Enter.
+   A keyboard may ask for a passkey: `bthidcontrol` prints it
+   ("Type 123456 and Enter on ..."); type it on the keyboard, then Enter.
 4. `sysrc bthidd_enable=YES` and `service bthidd start`.
 
 From then on the device connects whenever it wakes up: press a button.

@@ -551,7 +551,7 @@ static int le_connection_complete(ng_hci_unit_p unit, struct mbuf *event)
 	 *    Announce it to the upper layer (LP_ConnectInd) and confirm it
 	 *    at once: an LE connection has no accept step. With
 	 *    NG_HCI_CON_NOTIFY_ACL set, LP_ConnectCfm carries the
-	 *    connection handle up (K19 in fbsd-ble's notes).
+	 *    connection handle up, which L2CAP needs to use the link.
 	 */
 
 	if (con == NULL) {

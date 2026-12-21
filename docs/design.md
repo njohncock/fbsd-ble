@@ -162,12 +162,15 @@ are LE legacy only.
 PIN can be fixed in `hcsecd.conf`, but for LE the spec says the displaying
 device "shall display a randomly generated passkey" and "a new passkey
 shall be generated randomly for each pairing procedure" (§2.3.5.3,
-§2.3.5.6.3). `hcsecd` generates it and **logs it with syslog** at
-`LOG_NOTICE`, the way it reports everything else, for example:
-`hcsecd: Type passkey 042913 and Enter on 'K380' (aa:bb:cc:dd:ee:ff)`.
-The default `syslog.conf` puts `*.notice` in `/var/log/messages`, which is
-readable by every user, so a pairing tool can show the passkey by
-reading the same message, and no other channel is needed. (A `pin` in an LE device's entry is ignored, with a
+§2.3.5.6.3). `hcsecd` generates it and sends it to the clients of a
+root-only local socket, `/var/run/hcsecd.pipe`, as
+`passkey aa:bb:cc:dd:ee:ff 042913`, the way devd(8) hands events to its
+clients; a client that connects while a pairing waits is sent its
+passkey at once. `bthidcontrol query` connects to it while it pairs and
+prints `Type 042913 and Enter on aa:bb:cc:dd:ee:ff`. The passkey is not
+logged: until the pairing ends it is a secret, and `/var/log/messages`
+is readable by every user. (Revised by D36; the first version logged it
+with syslog.) (A `pin` in an LE device's entry is ignored, with a
 warning in the log.)
 
 ### D7. Cryptography from the base system's `libcrypto`

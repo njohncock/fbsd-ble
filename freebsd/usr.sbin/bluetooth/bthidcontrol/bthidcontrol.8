@@ -123,6 +123,11 @@ If it is found, it is connected over an encrypted link, which makes
 pair with it if it is not paired yet, so the device needs an entry in
 .Xr hcsecd.conf 5
 first; its descriptor and identity are then read over GATT.
+If the device asks for a passkey,
+.Nm
+prints it to the standard error, as
+.Dq Type 123456 and Enter on Ar address ;
+this needs root.
 Otherwise the device is queried over SDP as a Bluetooth BR/EDR device.
 Scanning needs no special privileges.
 .It Cm Dump

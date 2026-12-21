@@ -893,8 +893,8 @@ process_le_params(ng_hci_unit_p unit, u_int16_t ocf,
 }
 
 /*
- * K9: the controller refused an LE Create Connection (Command Status with
- * an error; Vol 4 Part E, 7.8.12): no LE Connection Complete event follows.
+ * The controller refused an LE Create Connection (Command Status with an
+ * error; Vol 4 Part E, 7.8.12): no LE Connection Complete event follows.
  * Fail the request at once rather than at its timeout, or forget the
  * background initiation (not tried again until the next LE Connection
  * Complete event or auto-connect setting, so a controller that keeps

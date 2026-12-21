@@ -26,7 +26,7 @@
  */
 
 /*
- * HID over GATT, the Report Host's side (design D6), on gatt.c.
+ * HID over GATT, the Report Host's side, on gatt.c.
  *
  * hogp_start() runs what HOGP v1.2 Section 4 asks of a Report Host after
  * each connection: discover the HID, Device Information and Battery

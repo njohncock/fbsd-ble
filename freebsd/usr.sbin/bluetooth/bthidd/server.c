@@ -147,7 +147,7 @@ server_init(bthid_server_p srv)
 	FD_SET(srv->intr, &srv->rfdset);
 	srv->maxfd = max(srv->ctrl, srv->intr);
 
-	/* LE devices that connect by themselves (LE auto-connect, D11) */
+	/* LE devices that connect by themselves (LE auto-connect) */
 	srv->le_events = le_events_open();
 	if (srv->le_events >= 0) {
 		FD_SET(srv->le_events, &srv->rfdset);

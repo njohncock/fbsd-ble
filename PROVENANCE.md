@@ -1557,3 +1557,32 @@ changes what the programs do on the wire.
 - Tests: hcsecd 40/40, bthidd 34/34 pass. The rebuilt bthidcontrol's
   `scan` prints nothing when it finds nothing, and with `-v` prints the
   two progress lines.
+
+### D36. The passkey leaves syslog; tests stay out of syslog; self-contained comments (2026-12-21)
+
+- **Passkey (revises D8's syslog choice, at the owner's request).**
+  `hcsecd` no longer logs the passkey. It listens on
+  `/var/run/hcsecd.pipe` (`HCSECD_PASSKEY_SOCKET`; a `PF_LOCAL` stream
+  socket bound under `umask(077)`, so root only; at most 4 clients) and
+  sends each passkey as `passkey <address> <6 digits>\n`, as devd(8)
+  sends events on `/var/run/devd.pipe`. A client that connects while a
+  pairing waits for its passkey gets it at once, which covers `hcsecd`
+  starting a pairing (auto-connect) before `bthidcontrol` connects. The
+  log says only that a passkey was sent, or warns that no client
+  listens. `bthidcontrol query` polls the socket alongside its
+  non-blocking encrypted connect and prints `Type 123456 and Enter on
+  <address>` to standard error. hcsecd.8, bthidcontrol.8, bthidd.8,
+  README.md and docs/design.md updated.
+- **Tests and syslog.** The bthidd tests build `parser.y` with
+  `-DBTHIDCONTROL=1`, the stock switch that makes it log to stderr (as
+  `bthidcontrol` does). `le_keys_test.c` defines its own `syslog()`,
+  writing to stderr, as it already stubs `get_key()`. Running both test
+  suites added no line to `/var/log/messages`.
+- **Comments.** Comments in the tree no longer cite PROVENANCE.md,
+  design or finding numbers, or the test devices: each says what it
+  meant, or cites the specification (one new citation, HOGP v1.2
+  Section 8.1 for the encrypted link, checked in the PDF). The man
+  page sample, `bthidd.conf.sample` and the GATT test fixtures use
+  `00:11:22:33:44:55` and "LE Mouse". The copyright lines are unchanged
+  (the owner's decision).
+- Tests: hcsecd 40/40, bthidd 34/34. Not yet tested on hardware.

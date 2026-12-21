@@ -37,6 +37,7 @@
 #define HCSECD_IDENT		"hcsecd"
 #define HCSECD_PIDFILE		"/var/run/" HCSECD_IDENT ".pid"
 #define HCSECD_KEYSFILE		"/var/db/"  HCSECD_IDENT ".keys"
+#define HCSECD_PASSKEY_SOCKET	"/var/run/" HCSECD_IDENT ".pipe"
 
 struct link_key
 {

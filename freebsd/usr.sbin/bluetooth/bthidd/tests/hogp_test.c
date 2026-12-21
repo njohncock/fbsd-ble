@@ -27,7 +27,7 @@
 
 /*
  * Tests for hogp.c against the simulated device of simdev.c, with a
- * database laid out like the test mouse's (PROVENANCE.md, K32, K33).
+ * database laid out like a typical LE mouse's.
  */
 
 #include <sys/param.h>
@@ -144,7 +144,7 @@ mouse(void)
 
 	sim_reset();
 	svc = service("\x00\x18", 2);
-	characteristic(GATT_PROP_READ, 0x2a00, NULL, "KM BT5.0", 8);
+	characteristic(GATT_PROP_READ, 0x2a00, NULL, "LE Mouse", 8);
 	characteristic(GATT_PROP_READ, 0x2a01, NULL, "\xc2\x03", 2);
 	end_service(svc);
 	svc = service("\x01\x18", 2);
