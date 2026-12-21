@@ -24,7 +24,7 @@
 .\"
 .\" $Id: bthidcontrol.8,v 1.1 2004/02/13 21:44:41 max Exp $
 .\"
-.Dd December 19, 2026
+.Dd December 21, 2026
 .Dt BTHIDCONTROL 8
 .Os
 .Sh NAME
@@ -151,8 +151,8 @@ configuration entry
 for all the steps):
 .Bd -literal -offset indent
 # bthidcontrol scan
-13:08:ac:00:02:4c  public  mouse         KM BT5.0
-# bthidcontrol -a 13:08:ac:00:02:4c query >> /etc/bluetooth/bthidd.conf
+00:11:22:33:44:55  public  mouse         LE Mouse
+# bthidcontrol -a 00:11:22:33:44:55 query >> /etc/bluetooth/bthidd.conf
 .Ed
 .Sh SEE ALSO
 .Xr hcsecd.conf 5 ,

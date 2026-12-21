@@ -59,6 +59,8 @@ usr/sbin/bthidd 555 bthidd
 usr/sbin/bthidcontrol 555 bthidcontrol
 usr/sbin/hccontrol 555 hccontrol
 etc/rc.d/bluetooth 555 bluetooth
+etc/rc.d/bthidd 555 rc.bthidd
+etc/rc.d/hcsecd 555 rc.hcsecd
 etc/defaults/bluetooth.device.conf 444 bluetooth.device.conf
 usr/share/man/man8/hcsecd.8.gz 444 hcsecd.8.gz
 usr/share/man/man8/bthidd.8.gz 444 bthidd.8.gz
@@ -161,6 +163,8 @@ do_build() {
 	nm "$OBJ/tree/usr.sbin/bluetooth/hcsecd/hcsecd.full" |
 	    grep -q ' T le_hci_event$' || die "hcsecd was built without LE"
 	cp "$SRC/libexec/rc/rc.d/bluetooth" "$OBJ/bluetooth"
+	cp "$SRC/libexec/rc/rc.d/bthidd" "$OBJ/rc.bthidd"
+	cp "$SRC/libexec/rc/rc.d/hcsecd" "$OBJ/rc.hcsecd"
 	cp "$SRC/usr.sbin/bluetooth/hccontrol/bluetooth.device.conf" "$OBJ/"
 	for m in usr.sbin/bluetooth/hcsecd/hcsecd.8 \
 	    usr.sbin/bluetooth/bthidd/bthidd.8 \

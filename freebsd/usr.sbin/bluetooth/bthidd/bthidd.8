@@ -180,7 +180,7 @@ Setting up a Bluetooth Low Energy mouse or keyboard, as root:
 Put the device in pairing mode and find its address:
 .Bd -literal -offset indent
 # bthidcontrol scan
-13:08:ac:00:02:4c  public  mouse         KM BT5.0
+00:11:22:33:44:55  public  mouse         LE Mouse
 .Ed
 .It
 Allow
@@ -189,8 +189,8 @@ to pair with it: add an entry to
 .Pa /etc/bluetooth/hcsecd.conf
 .Bd -literal -offset indent
 device {
-	bdaddr	13:08:ac:00:02:4c;
-	name	"KM BT5.0";
+	bdaddr	00:11:22:33:44:55;
+	name	"LE Mouse";
 	key	nokey;
 	pin	nopin;
 }
@@ -205,7 +205,7 @@ and restart it:
 With the device still in pairing mode, pair it and write its entry for
 .Nm :
 .Bd -literal -offset indent
-# bthidcontrol -a 13:08:ac:00:02:4c query >> /etc/bluetooth/bthidd.conf
+# bthidcontrol -a 00:11:22:33:44:55 query >> /etc/bluetooth/bthidd.conf
 .Ed
 .Pp
 A keyboard may ask for a passkey: it is logged by
@@ -223,7 +223,7 @@ Start
 .Pp
 or, if it is running already, make it re-read its configuration:
 .Bd -literal -offset indent
-# pkill -HUP -F /var/run/bthidd.pid
+# service bthidd reload
 .Ed
 .El
 .Pp

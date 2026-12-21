@@ -1521,3 +1521,39 @@ and the test laptop.
   `stable/15`'s passes `-m`. `load_kld()` in `stable/15`'s `rc.subr`
   uses the file name as the module name when `-m` is missing (S2h), so
   S2's script behaves the same on 15.1.
+
+### D35. Cleanups toward base conventions (2026-12-21)
+
+A review of the added code against FreeBSD base conventions; none of it
+changes what the programs do on the wire.
+
+- `reread_config_file()` sets the old entries aside with `LIST_SWAP()`
+  from `<sys/queue.h>`, instead of moving them one by one.
+- `same_hid_device()` compares the fields. `struct hid_device` keeps the
+  descriptor bytes as read (`desc_data`, `desc_size`), so they can be
+  compared without printing both entries to memory streams.
+- `read_config_file()` fails when `yyparse()` reports an error (it
+  returns a positive value; the stock test was `< 0`). Startup and
+  reload now treat a broken file the same: bthidd does not start, or
+  keeps its old configuration. The separate `parse_config_file()` is
+  folded back in. New test `read_error_fails`.
+- bthidd uses pidfile(3) (`pidfile_open()`, mode 0644, so that users can
+  check it; `pidfile_write()`, `pidfile_remove()`), as current base
+  daemons do, and refuses to start twice. bthidcontrol checks for a
+  running bthidd with `pidfile_signal(path, 0, NULL)`, which needs the
+  lock that only the new bthidd takes: against an older bthidd the
+  check finds none. Both link libutil.
+- `client_rescan_now()` sets a flag that the end of the device list
+  clears, instead of counting the devices.
+- `rc.d/bthidd` and `rc.d/hcsecd` (D34) get `extra_commands="reload"`;
+  bthidd.8 says `service bthidd reload` instead of `pkill -HUP`, and
+  hcsecd.8 documents its (stock) SIGHUP reload. `local-install.sh`
+  installs both rc scripts.
+- bthidcontrol prints its progress messages only with `-v`, and shorter
+  errors in the style of the rest of the program; it times scans with
+  `CLOCK_MONOTONIC` (`now()`, as in hcsecd), not `time(NULL)`.
+- The man pages use `00:11:22:33:44:55` and "LE Mouse" in examples
+  instead of the test mouse's address and name.
+- Tests: hcsecd 40/40, bthidd 34/34 pass. The rebuilt bthidcontrol's
+  `scan` prints nothing when it finds nothing, and with `-v` prints the
+  two progress lines.

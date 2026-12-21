@@ -39,6 +39,7 @@
 #include <bluetooth.h>
 #include <err.h>
 #include <errno.h>
+#include <libutil.h>
 #include <signal.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -49,8 +50,6 @@
 #include "bthid_config.h"
 #include "bthidd.h"
 
-static int32_t	write_pid_file	(char const *file);
-static int32_t	remove_pid_file	(char const *file);
 static int32_t	elapsed		(int32_t tval);
 static void	reload_config	(bthid_server_p srv);
 static void	sighandler	(int32_t s);
@@ -68,6 +67,8 @@ main(int32_t argc, char *argv[])
 {
 	struct bthid_server	 srv;
 	struct sigaction	 sa;
+	struct pidfh		*pfh;
+	pid_t			 otherpid;
 	char const		*pid_file = BTHIDD_PIDFILE;
 	char			*ep;
 	int32_t			 opt, detach, tval, uinput;
@@ -126,10 +127,22 @@ main(int32_t argc, char *argv[])
 
 	openlog(BTHIDD_IDENT, LOG_PID|LOG_PERROR|LOG_NDELAY, LOG_USER);
 
+	/* Readable by all: bthidcontrol checks that bthidd runs (pidfile(3)) */
+	if ((pfh = pidfile_open(pid_file, 0644, &otherpid)) == NULL) {
+		if (errno == EEXIST)
+			syslog(LOG_CRIT, "Already running, pid %jd",
+				(intmax_t)otherpid);
+		else
+			syslog(LOG_CRIT, "Could not open pid file %s. %s (%d)",
+				pid_file, strerror(errno), errno);
+		exit(1);
+	}
+
 	/* Become daemon if required */
 	if (detach && daemon(0, 0) < 0) {
 		syslog(LOG_CRIT, "Could not become daemon. %s (%d)",
 			strerror(errno), errno);
+		pidfile_remove(pfh);
 		exit(1);
 	}
 
@@ -161,8 +174,17 @@ main(int32_t argc, char *argv[])
 	}
 
 	if (read_config_file() < 0 || read_hids_file() < 0 ||
-	    server_init(&srv) < 0 || write_pid_file(pid_file) < 0)
+	    server_init(&srv) < 0) {
+		pidfile_remove(pfh);
 		exit(1);
+	}
+
+	if (pidfile_write(pfh) < 0) {
+		syslog(LOG_ERR, "Could not write pid file %s. %s (%d)",
+			pid_file, strerror(errno), errno);
+		pidfile_remove(pfh);
+		exit(1);
+	}
 
 	srv.uinput = uinput;
 
@@ -180,50 +202,9 @@ main(int32_t argc, char *argv[])
 	}
 
 	server_shutdown(&srv);
-	remove_pid_file(pid_file);
+	pidfile_remove(pfh);
 	clean_config();
 	closelog();
-
-	return (0);
-}
-
-/*
- * Write pid file
- */
-
-static int32_t
-write_pid_file(char const *file)
-{
-	FILE	*pid;
-
-	assert(file != NULL);
-
-	if ((pid = fopen(file, "w")) == NULL) {
-		syslog(LOG_ERR, "Could not open file %s. %s (%d)",
-			file, strerror(errno), errno);
-		return (-1);
-	}
-
-	fprintf(pid, "%d", getpid());
-	fclose(pid);
-
-	return (0);
-}
-
-/*
- * Remote pid file
- */
-
-static int32_t
-remove_pid_file(char const *file)
-{
-	assert(file != NULL);
-
-	if (unlink(file) < 0) {
-		syslog(LOG_ERR, "Could not unlink file %s. %s (%d)",
-			file, strerror(errno), errno);
-		return (-1);
-	}
 
 	return (0);
 }

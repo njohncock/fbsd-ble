@@ -165,6 +165,23 @@ ATF_TC_BODY(reread_error_keeps, tc)
 	clean_config();
 }
 
+ATF_TC_WITHOUT_HEAD(read_error_fails);
+ATF_TC_BODY(read_error_fails, tc)
+{
+
+	config_file = "bthidd.conf";
+	hids_file = "bthidd.hids";
+	write_config(ENTRY(A, "0x046d") "device { bdaddr " B "; nonsense; }\n");
+	ATF_CHECK(read_config_file() < 0);
+
+	/* The next read starts afresh */
+	write_config(ENTRY(B, "0x046d"));
+	ATF_REQUIRE(read_config_file() == 0);
+	ATF_CHECK(device(B) != NULL);
+
+	clean_config();
+}
+
 ATF_TC_WITHOUT_HEAD(reread_missing_keeps);
 ATF_TC_BODY(reread_missing_keeps, tc)
 {
@@ -183,6 +200,7 @@ ATF_TP_ADD_TCS(tp)
 	ATF_TP_ADD_TC(tp, reread_added_removed);
 	ATF_TP_ADD_TC(tp, reread_changed);
 	ATF_TP_ADD_TC(tp, reread_error_keeps);
+	ATF_TP_ADD_TC(tp, read_error_fails);
 	ATF_TP_ADD_TC(tp, reread_missing_keeps);
 
 	return (atf_no_error());

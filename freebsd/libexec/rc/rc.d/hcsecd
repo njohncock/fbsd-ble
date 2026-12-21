@@ -14,6 +14,7 @@ desc="Control link keys and PIN codes for Bluetooth devices"
 rcvar="hcsecd_enable"
 command="/usr/sbin/${name}"
 pidfile="/var/run/${name}.pid"
+extra_commands="reload"
 required_modules="ng_btsocket"
 
 load_rc_config $name

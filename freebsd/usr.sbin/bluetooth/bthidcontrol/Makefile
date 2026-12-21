@@ -11,6 +11,6 @@ WARNS?=		1
 CFLAGS+=	-DBTHIDCONTROL=1 -I${.CURDIR:H}/bthidd -I${SRCTOP}/lib/libsdp \
 		-I${SRCTOP}/lib/libbluetooth
 
-LIBADD+=	bluetooth sdp usbhid
+LIBADD+=	bluetooth sdp usbhid util
 
 .include <bsd.prog.mk>

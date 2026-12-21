@@ -485,8 +485,9 @@ hid_query(bdaddr_t *bdaddr, int argc, char **argv)
 		print_hid_device(&hd, stdout);
 		return (OK);
 	case 1:
-		fprintf(stderr, "Not found over Low Energy; trying a classic " \
-			"Bluetooth (SDP) query...\n");
+		if (verbose)
+			fprintf(stderr, "Not found over Low Energy, trying " \
+				"SDP\n");
 		break;
 	default:
 		return (FAILED);

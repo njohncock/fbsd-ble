@@ -42,8 +42,8 @@
 #include <bluetooth.h>
 #include <errno.h>
 #include <fcntl.h>
+#include <libutil.h>
 #include <poll.h>
-#include <signal.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -100,6 +100,15 @@ struct scan {
 	struct adv	 list[MAX_LISTED];
 	int		 nlist;
 };
+
+static time_t
+now(void)
+{
+	struct timespec ts;
+
+	clock_gettime(CLOCK_MONOTONIC, &ts);
+	return (ts.tv_sec);
+}
 
 /* The AD structures of Vol 3, Part C, Section 11: Length, AD type, data */
 static void
@@ -252,7 +261,7 @@ scan_on(const char *devname, struct scan *sc)
 	if (scan_enable(s, 1) < 0)
 		goto fail;
 
-	while (time(NULL) < sc->end) {
+	while (now() < sc->end) {
 		n = bt_devrecv(s, b, sizeof(b), 1);
 		if (n < 0) {
 			if (errno == ETIMEDOUT)
@@ -294,7 +303,7 @@ want_report(struct scan *sc, const bdaddr_t *a, uint8_t atype,
 	parse_ad(&sc->want, d, len);
 	if (!sc->seen) {
 		sc->seen = 1;
-		sc->end = MIN(sc->end, time(NULL) + NAME_SECONDS);
+		sc->end = MIN(sc->end, now() + NAME_SECONDS);
 	}
 	return (sc->want.complete_name);
 }
@@ -350,10 +359,10 @@ hid_le_scan(void)
 
 	memset(&sc, 0, sizeof(sc));
 	sc.report = list_report;
-	sc.end = time(NULL) + LIST_SECONDS;
-	fprintf(stderr, "Looking for Bluetooth Low Energy HID devices for " \
-	    "%d seconds.\nWake the device, or put it in pairing mode...\n",
-	    LIST_SECONDS);
+	sc.end = now() + LIST_SECONDS;
+	if (verbose)
+		fprintf(stderr, "Looking for Bluetooth Low Energy HID " \
+		    "devices for %d seconds\n", LIST_SECONDS);
 	bt_devenum(scan_cb, &sc);
 	if (sc.nlist == 0 && sc.error != 0) {
 		fprintf(stderr, "Could not scan. %s (%d)\n",
@@ -370,8 +379,8 @@ hid_le_scan(void)
 		    kind(v), v->name[0] != '\0' ? v->name : "(no name)");
 		n++;
 	}
-	if (n == 0)
-		fprintf(stderr, "No Low Energy HID devices found.\n");
+	if (n == 0 && verbose)
+		fprintf(stderr, "No Low Energy HID devices found\n");
 	return (0);
 }
 
@@ -450,19 +459,13 @@ link_cb(int sock __unused, struct bt_devinfo const *di, void *arg)
 static int
 bthidd_has(const bdaddr_t *addr)
 {
-	FILE	*f;
-	int	 pid = 0, configured = 0;
+	int	configured = 0;
 
 	if (read_config_file() == 0) {
 		configured = get_hid_device((bdaddr_p)addr) != NULL;
 		clean_config();
 	}
-	if (!configured || (f = fopen(BTHIDD_PIDFILE, "r")) == NULL)
-		return (0);
-	if (fscanf(f, "%d", &pid) != 1)
-		pid = 0;
-	fclose(f);
-	return (pid > 0 && (kill(pid, 0) == 0 || errno == EPERM));
+	return (configured && pidfile_signal(BTHIDD_PIDFILE, 0, NULL) == 0);
 }
 
 /* The ATT channel, encrypted (SO_L2CAP_ENCRYPTED, PROVENANCE.md K14) */
@@ -597,23 +600,24 @@ hid_le_query(struct hid_device *hd)
 	bt_devenum(link_cb, &lk);
 	if (lk.found) {
 		if (bthidd_has(&hd->bdaddr)) {
-			fprintf(stderr, "%s is connected and in use by " \
-			    "bthidd, which has it in %s.\nTo query it " \
-			    "again, stop bthidd first.\n",
+			fprintf(stderr, "%s is in use by bthidd (%s)\n",
 			    bt_ntoa(&hd->bdaddr, NULL), config_file);
 			return (-1);
 		}
 		f->addr_type = lk.addr_type;
-		fprintf(stderr, "%s is already connected over Bluetooth " \
-		    "Low Energy (%s address); querying it over that " \
-		    "link...\n", bt_ntoa(&hd->bdaddr, NULL),
-		    f->addr_type == BDADDR_LE_RANDOM ? "random" : "public");
+		if (verbose)
+			fprintf(stderr, "%s is connected (%s address), " \
+			    "querying it over that link\n",
+			    bt_ntoa(&hd->bdaddr, NULL),
+			    f->addr_type == BDADDR_LE_RANDOM ?
+			    "random" : "public");
 		goto connect;
 	}
 
-	sc.end = time(NULL) + SCAN_SECONDS;
-	fprintf(stderr, "Looking for %s over Bluetooth Low Energy...\n",
-	    bt_ntoa(&hd->bdaddr, NULL));
+	sc.end = now() + SCAN_SECONDS;
+	if (verbose)
+		fprintf(stderr, "Looking for %s over Bluetooth Low Energy\n",
+		    bt_ntoa(&hd->bdaddr, NULL));
 	bt_devenum(scan_cb, &sc);
 	if (!sc.seen) {
 		if (sc.error == EPERM || sc.error == EACCES)
@@ -625,20 +629,17 @@ hid_le_query(struct hid_device *hd)
 			    sc.error);
 		return (1);
 	}
-	fprintf(stderr, "Found \"%s\" (%s address). Connecting; if it is " \
-	    "not paired yet, hcsecd pairs it now...\n",
-	    f->name[0] != '\0' ? f->name : "no name",
-	    f->addr_type == BDADDR_LE_RANDOM ? "random" : "public");
+	if (verbose)
+		fprintf(stderr, "Found \"%s\" (%s address), connecting\n",
+		    f->name[0] != '\0' ? f->name : "no name",
+		    f->addr_type == BDADDR_LE_RANDOM ? "random" : "public");
 
 connect:
 	memset(&l, 0, sizeof(l));
 	if ((l.s = connect_att(&hd->bdaddr, f->addr_type)) < 0) {
 		fprintf(stderr, "Could not connect to %s with an encrypted " \
-		    "link. %s (%d)\nCheck that the device has an entry in " \
-		    "/etc/bluetooth/hcsecd.conf, that hcsecd has been " \
-		    "restarted since, and that the device is in pairing " \
-		    "mode if it was never paired.\n",
-		    bt_ntoa(&hd->bdaddr, NULL), strerror(errno), errno);
+		    "link. %s (%d)\n", bt_ntoa(&hd->bdaddr, NULL),
+		    strerror(errno), errno);
 		return (-1);
 	}
 
@@ -647,10 +648,10 @@ connect:
 	    hogp_start(hp) < 0)
 		goto out;
 
-	end = time(NULL) + SETUP_SECONDS;
+	end = now() + SETUP_SECONDS;
 	pfd.fd = l.s;
 	pfd.events = POLLIN;
-	while (!l.ready && !gatt_dead(gc) && time(NULL) < end) {
+	while (!l.ready && !gatt_dead(gc) && now() < end) {
 		if (poll(&pfd, 1, 1000) <= 0)
 			continue;
 		if ((n = recv(l.s, pdu, sizeof(pdu), 0)) <= 0)
@@ -684,8 +685,8 @@ connect:
 	/* Over an open link there is no advertising, so no name */
 	hd->name = f->name[0] != '\0' ? strdup(f->name) : NULL;
 	if (hd->name == NULL)
-		fprintf(stderr, "The device's name is not known: edit the " \
-		    "name line of the entry.\n");
+		fprintf(stderr, "The name of %s is not known\n",
+		    bt_ntoa(&hd->bdaddr, NULL));
 	hd->vendor_id = info->vendor_id;
 	hd->product_id = info->product_id;
 	hd->version = info->version;

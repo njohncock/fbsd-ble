@@ -11,7 +11,7 @@ SRCS=		bthidd.c btuinput.c client.c hid.c kbd.c lexer.l parser.y \
 
 CFLAGS+=	-I${.CURDIR}
 
-LIBADD+=	bluetooth usbhid
+LIBADD+=	bluetooth usbhid util
 
 NO_WMISSING_VARIABLE_DECLARATIONS=
 

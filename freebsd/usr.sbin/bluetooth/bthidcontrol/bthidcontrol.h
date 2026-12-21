@@ -46,6 +46,7 @@ struct bthid_command {
 
 extern struct bthid_command	hid_commands[];
 extern struct bthid_command	sdp_commands[];
+extern uint32_t			verbose;
 
 struct hid_device;
 int	hid_le_query(struct hid_device *hd);

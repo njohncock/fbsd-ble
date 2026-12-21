@@ -24,7 +24,7 @@
 .\"
 .\" $Id: hcsecd.8,v 1.8 2003/09/08 18:54:20 max Exp $
 .\"
-.Dd December 19, 2026
+.Dd December 21, 2026
 .Dt HCSECD 8
 .Os
 .Sh NAME
@@ -175,6 +175,13 @@ signal.
 Those on which the local device is Central and that are not yet encrypted
 are handled as new connections: encrypted with the stored keys, or paired
 if the device has an entry in the configuration file but no keys.
+.Pp
+On a
+.Dv HUP
+signal
+.Nm
+re-reads its configuration file
+.Pq Ql service hcsecd reload .
 .Ss Options
 The command line options are as follows:
 .Bl -tag -width indent

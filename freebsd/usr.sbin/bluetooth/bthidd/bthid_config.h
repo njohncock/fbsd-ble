@@ -60,6 +60,8 @@ struct hid_device
 	unsigned		random_address       : 1; /* address_type */
 	unsigned		reserved             : 5;
 	report_desc_t		desc;		/* HID report descriptor */
+	unsigned char		*desc_data;	/* its bytes, from the file */
+	unsigned int		desc_size;
 	LIST_ENTRY(hid_device)	next;		/* link to the next */
 };
 typedef struct hid_device	hid_device_t;
