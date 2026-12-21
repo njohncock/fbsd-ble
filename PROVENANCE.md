@@ -1456,3 +1456,7 @@ and the test laptop.
   the message above. With `bthidd` stopped and the keyboard still
   connected, it printed an entry identical to the one from pairing
   apart from the name.
+- Installed on the test laptop on 2026-12-21. `local-install.sh status`
+  shows e832fca, because the build ran before D32 was committed; the
+  installed code is 300041d's. The installed `query` refuses the K580
+  while `bthidd` uses it, as above.
