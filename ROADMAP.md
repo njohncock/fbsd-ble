@@ -1,5 +1,18 @@
 # Roadmap
 
+**Final state, 22 December 2026.** The project stopped here as a proof
+of concept (PROVENANCE.md, D38). This file is kept as a record.
+
+| Milestone | Final state |
+|---|---|
+| M0. References and a baseline | Done |
+| M1. Design | Drafted; never formally reviewed |
+| M2. LE pairing (SMP) | Works on hardware: legacy and Secure Connections pairing, Just Works and Passkey Entry, stored keys. Not done: devices with resolvable private addresses (no test device used them). |
+| M3. GATT client | Done |
+| M4. HOGP in `bthidd` | Works on hardware: a mouse and a keyboard. Not done: Battery level, Protocol Mode. |
+| M5. Reconnection and daily use | Works on hardware: auto-connect, device sleep, laptop suspend and resume. Not done: upstreaming. |
+| Later goals | Not started |
+
 The first goal is Bluetooth LE mice and keyboards (HOGP). The milestones
 build on what FreeBSD already has (PROVENANCE.md, K1 and K3): LE connections,
 the ATT and SMP fixed channels as L2CAP sockets, and every HCI event
@@ -160,19 +173,18 @@ reconnected and the pointer feels good. The mouse's own parameter
 request (8.75 ms, latency 32, 3 s timeout) arrived on reconnect and was
 accepted, with no change in feel.
 
-Next:
+Manual pages for everything changed or added are up to date: `hcsecd.8`,
+`hcsecd.conf.5`, `bthidd.8`, `bthidcontrol.8`,
+`bluetooth.device.conf.5`, `ng_hci.4` and `ng_btsocket.4` (2026-12-19).
 
-- Reconnect paired devices automatically when they advertise, and survive
-  the device or the laptop sleeping.
-- Manual pages for everything changed or added: `hcsecd.8`,
-  `hcsecd.conf.5`, `bthidd.8`, `bthidcontrol.8`,
-  `bluetooth.device.conf.5`, `ng_hci.4` and `ng_btsocket.4` are up to
-  date (2026-12-19). `bthidd.conf(5)` still does not exist, as before.
-- Send the work upstream: split into reviewable changes, post to
+Not done when the project stopped:
+
+- `bthidd.conf(5)`, which does not exist in FreeBSD either.
+- Sending the work upstream: split into reviewable changes, post to
   reviews.freebsd.org, and coordinate with the Foundation's laptop project
   (PROVENANCE.md, K2).
 
-## Later goals
+## Later goals (not started)
 
 - **Classic Secure Simple Pairing** in `hcsecd`: the IO Capability, User
   Confirmation, Passkey and Simple Pairing Complete events (K4). Coordinate

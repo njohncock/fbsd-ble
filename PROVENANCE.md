@@ -1603,3 +1603,19 @@ changes what the programs do on the wire.
   bthidd reported HID over GATT ready at 19:00:56 after a reload. No
   passkey reached `/var/log/messages` (the last ones there are from the
   earlier builds, before 18:32).
+
+### D38. Frozen as a proof of concept (2026-12-22)
+
+- The owner's decision: fbsd-ble stops here as a proof of concept, kept
+  as a record and a reference; the work continues in a larger, not yet
+  public, Bluetooth project. The last state is tagged `poc-final`.
+- README.md says so at the top, gives the final status and points to
+  the unmerged, untested branch with K49 and D37; ROADMAP.md opens with
+  a table of each milestone's final state, and its stale "Next" list is
+  replaced by what was not done.
+- `tools/run-tests.sh` runs the hcsecd and bthidd unit tests in one
+  command (the README's loop, with checks for FreeBSD, `/usr/src` and
+  `kyua`); the README's report section lists what to send.
+- Not done, as not worth it for a frozen project: CI on a FreeBSD
+  virtual machine, and splitting the kernel changes into upstream
+  patches.

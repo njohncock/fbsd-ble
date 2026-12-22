@@ -1,5 +1,11 @@
 # fbsd-ble
 
+> **Proof of concept, no longer developed.** It works on the one laptop
+> it was tested on (below), and is kept as a record and a reference. The
+> work will continue in a larger Bluetooth project, not yet public; this
+> repository will link to it once it is. The last state is tagged
+> `poc-final`.
+
 Work towards Bluetooth Low Energy and modern pairing in FreeBSD's own
 Bluetooth stack, written so it could be merged into the FreeBSD base system.
 
@@ -24,11 +30,16 @@ devices (Secure Simple Pairing).
 
 ## Status
 
-Experimental. Tested on one machine: FreeBSD 15.1 (amd64) on a laptop
+A proof of concept, frozen on 22 December 2026. Tested on one machine: FreeBSD 15.1 (amd64) on a laptop
 with an Intel AX201 adapter, with one Bluetooth LE mouse, in daily use
 since December 2026, including suspend and resume, and one LE keyboard
 (passkey entry), working since 21 December 2026. See
-[ROADMAP.md](ROADMAP.md) for what is done and what is next.
+[ROADMAP.md](ROADMAP.md) for what was done and what was not.
+
+One change is not merged: the branch `claude/quirky-maxwell-l69d71`
+holds a kernel fix, refusing a second socket on the same LE device's ATT
+or SMP channel (PROVENANCE.md, K49 and D37 on that branch). It has never
+been built or tested.
 
 Installing replaces four Bluetooth programs and four kernel modules of
 your system. Everything replaced is saved and can be put back, but try
@@ -186,9 +197,21 @@ Classic HID devices (keyboards and mice that are not LE) have not been
 tried yet; their code paths are unchanged in the kernel but share some
 of `bthidd`'s session code with LE devices.
 
-Reports from other adapters and devices are welcome: open an issue with
-the output of `dmesg | grep -i ubt`, `bthidcontrol scan` and the
-relevant lines of `/var/log/messages`.
+### Reporting results
+
+The project is no longer developed, but reports from other adapters and
+devices are still welcome as GitHub issues: they will inform the work
+that follows it. Please include:
+
+- the FreeBSD version (`freebsd-version -ku`) and the adapter
+  (`dmesg | grep -i ubt`);
+- `sh tools/local-install.sh status`, which says which files are
+  fbsd-ble's;
+- whether `sh tools/run-tests.sh` passes;
+- `hccontrol -n ubt0hci read_connection_list` while the device is
+  connected, and the device's lines from `bthidcontrol scan`;
+- the `hcsecd` and `bthidd` lines of `/var/log/messages` from pairing
+  or connecting (they never contain a passkey or key).
 
 ## Layout
 
@@ -196,6 +219,7 @@ relevant lines of `/var/log/messages`.
 |---|---|
 | `freebsd/` | FreeBSD's Bluetooth sources, laid out as in the FreeBSD tree, imported unchanged from `main` (PROVENANCE.md, S2) in the first commit. Changes are made here, so `git diff <import commit>` is the patch set for FreeBSD. |
 | `tools/local-install.sh` | Builds the changed programs and modules and installs them over the system's (above). |
+| `tools/run-tests.sh` | Builds and runs the unit tests (below). |
 | `tools/attprobe`, `gattprobe`, `lecancel` | Small developer probes, not installed. |
 | `PROVENANCE.md` | Sources, exclusions, and the log of what was learned and decided from which source. |
 | `ROADMAP.md` | The plan, in milestones. |
@@ -209,17 +233,14 @@ relevant lines of `/var/log/messages`.
 ### Tests
 
 `hcsecd` and `bthidd` have unit tests (ATF, run with `kyua`) in their
-`tests/` directories. They need `/usr/src` as above. From the top of
-the repository:
+`tests/` directories: the Security Manager against a simulated device
+and the specification's sample data, the LE key file, the GATT client,
+HOGP and `bthidd`'s configuration parser. No Bluetooth adapter is
+needed. They need `/usr/src` as above, and `kyua` (`pkg install kyua`
+if it is missing):
 
 ```
-$ top=$PWD
-$ for p in hcsecd bthidd; do
-    (cd freebsd/usr.sbin/bluetooth/$p/tests &&
-     env CFLAGS="-O2 -pipe -I$top/freebsd/sys" \
-         make -m /usr/src/share/mk SRCTOP=/usr/src &&
-     kyua test)
-  done
+$ sh tools/run-tests.sh
 ```
 
 ### The specifications
