@@ -2,11 +2,11 @@
 
 Status: **the design as built for the proof of concept**, written
 2026-12-19 as a draft for review and never formally reviewed; later
-decisions are in PROVENANCE.md, which is the full record. Every
-protocol fact cites the specification (PROVENANCE.md: S1 = Core v7.0, S5 = HOGP v1.2, S5a = HIDS
-v1.1, S5b = Assigned Numbers); facts about FreeBSD cite the source (S2) or
-the provenance log (Kn). Decisions are numbered Dn and logged in
-PROVENANCE.md.
+decisions are in PROVENANCE.md, which is the full record. Every protocol
+fact cites the specification (PROVENANCE.md: S1 = Core v7.0, S5 = HOGP
+v1.2, S5a = HIDS v1.1, S5b = Assigned Numbers); facts about FreeBSD cite
+the source (S2) or the provenance log (Kn). Decisions are numbered Dn and
+logged in PROVENANCE.md.
 
 ## 1. Goal and scope
 
