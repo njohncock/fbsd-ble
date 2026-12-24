@@ -1619,3 +1619,23 @@ changes what the programs do on the wire.
 - Not done, as not worth it for a frozen project: CI on a FreeBSD
   virtual machine, and splitting the kernel changes into upstream
   patches.
+
+### D39. Final corrections for readers (2026-12-24)
+
+- `fbsd-ble-stack-changes.html`, drawn at f571164 (2026-12-20), still
+  showed Passkey Entry as future work and Secure Simple Pairing as the
+  roadmap's next goal. Passkey Entry is now marked as new code (tested
+  with the K580 on 2026-12-21, K48; passkey to a socket, D36), the
+  future-work legend and section read "Not done", and the note at the
+  end names the final state. Kernel figures are unchanged: the kernel
+  changed by a few lines after f571164.
+- `fbsd-ble-stack-changes.pdf` regenerated from it: Chromium through
+  Playwright, A4, scale 0.8, 10 mm margins, background printed, with
+  Noto Sans as the system font (as in the first PDF). The first PDF's
+  exact settings were not recorded; these give the same fonts, 3 pages
+  and the diagram on page 1, with slightly smaller text.
+- `docs/design.md` no longer says "draft for review": it is the design
+  as built, never formally reviewed, and PROVENANCE.md is the full
+  record.
+- README.md's layout table lists CLAUDE.md, the working rules the code
+  was written under.

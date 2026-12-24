@@ -226,6 +226,7 @@ that follows it. Please include:
 | `fbsd-ble-stack-changes.html` | A diagram of the FreeBSD Bluetooth stack showing what fbsd-ble changes, adds and plans. One self-contained page. |
 | `fbsd-ble-stack-changes.pdf` | The same page as a 3-page A4 PDF, which GitHub can display. |
 | `docs/` | Notes and designs. |
+| `CLAUDE.md` | The working rules the code was written under (sources, licences, style, testing), kept as part of the record. |
 | `refs/` | The specifications, downloaded by hand. Not committed: they are © Bluetooth SIG and may not be redistributed. |
 
 ## For developers
